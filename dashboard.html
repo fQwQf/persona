@@ -1,0 +1,800 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ego-Tree | Living Brain Dashboard</title>
+    <style>
+        :root {
+            --bg-dark: #0a0a0f;
+            --bg-card: #12121a;
+            --bg-card-hover: #1a1a25;
+            --accent-purple: #8b5cf6;
+            --accent-pink: #ec4899;
+            --accent-cyan: #06b6d4;
+            --accent-green: #10b981;
+            --accent-yellow: #f59e0b;
+            --accent-red: #ef4444;
+            --text-primary: #f1f5f9;
+            --text-secondary: #94a3b8;
+            --text-muted: #64748b;
+            --border-color: #1e293b;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: var(--bg-dark);
+            color: var(--text-primary);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* Header */
+        .header {
+            background: linear-gradient(135deg, var(--accent-purple), var(--accent-pink));
+            padding: 1.5rem 2rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .header h1 {
+            font-size: 1.5rem;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .header h1::before {
+            content: "🧠";
+        }
+
+        .agent-name {
+            background: rgba(255,255,255,0.2);
+            padding: 0.5rem 1rem;
+            border-radius: 9999px;
+            font-size: 0.875rem;
+        }
+
+        /* Main Grid */
+        .dashboard {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 1.5rem;
+            padding: 1.5rem;
+            max-width: 1800px;
+            margin: 0 auto;
+        }
+
+        /* Cards */
+        .card {
+            background: var(--bg-card);
+            border-radius: 1rem;
+            border: 1px solid var(--border-color);
+            overflow: hidden;
+        }
+
+        .card-header {
+            padding: 1rem 1.25rem;
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .card-header h2 {
+            font-size: 1rem;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .card-body {
+            padding: 1.25rem;
+        }
+
+        .badge {
+            background: rgba(139, 92, 246, 0.2);
+            color: var(--accent-purple);
+            padding: 0.25rem 0.75rem;
+            border-radius: 9999px;
+            font-size: 0.75rem;
+            font-weight: 500;
+        }
+
+        /* Rubber Band Section */
+        .trait-bar-container {
+            margin-bottom: 1rem;
+        }
+
+        .trait-label {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 0.5rem;
+            font-size: 0.875rem;
+        }
+
+        .trait-name {
+            font-weight: 500;
+        }
+
+        .trait-value {
+            color: var(--text-secondary);
+        }
+
+        .trait-bar-wrapper {
+            position: relative;
+            height: 24px;
+            background: var(--bg-dark);
+            border-radius: 12px;
+            overflow: hidden;
+        }
+
+        .trait-bar-base {
+            position: absolute;
+            height: 100%;
+            background: rgba(139, 92, 246, 0.3);
+            border-radius: 12px;
+            transition: width 0.5s ease;
+        }
+
+        .trait-bar-current {
+            position: absolute;
+            height: 100%;
+            background: linear-gradient(90deg, var(--accent-purple), var(--accent-pink));
+            border-radius: 12px;
+            transition: width 0.3s ease;
+        }
+
+        .drift-indicator {
+            text-align: center;
+            padding: 1rem;
+            margin-top: 1rem;
+            background: var(--bg-dark);
+            border-radius: 0.5rem;
+        }
+
+        .drift-value {
+            font-size: 2rem;
+            font-weight: 700;
+            background: linear-gradient(135deg, var(--accent-purple), var(--accent-pink));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .stress-meter {
+            margin-top: 1rem;
+            padding: 1rem;
+            background: var(--bg-dark);
+            border-radius: 0.5rem;
+        }
+
+        .stress-bar {
+            height: 8px;
+            background: var(--bg-card);
+            border-radius: 4px;
+            overflow: hidden;
+            margin-top: 0.5rem;
+        }
+
+        .stress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, var(--accent-green), var(--accent-yellow), var(--accent-red));
+            transition: width 0.3s ease;
+        }
+
+        /* Accordion Section */
+        .saga-container {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+            max-height: 400px;
+            overflow-y: auto;
+        }
+
+        .saga-node {
+            padding: 0.75rem 1rem;
+            border-radius: 0.5rem;
+            font-size: 0.8rem;
+            animation: fadeIn 0.3s ease;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(-10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .saga-node.raw {
+            background: rgba(6, 182, 212, 0.15);
+            border-left: 3px solid var(--accent-cyan);
+        }
+
+        .saga-node.summary {
+            background: rgba(139, 92, 246, 0.15);
+            border-left: 3px solid var(--accent-purple);
+        }
+
+        .saga-node.index {
+            background: rgba(245, 158, 11, 0.15);
+            border-left: 3px solid var(--accent-yellow);
+        }
+
+        .node-header {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 0.25rem;
+        }
+
+        .node-type {
+            font-weight: 600;
+            text-transform: uppercase;
+            font-size: 0.65rem;
+            letter-spacing: 0.05em;
+        }
+
+        .node-meta {
+            color: var(--text-muted);
+            font-size: 0.7rem;
+        }
+
+        .node-content {
+            color: var(--text-secondary);
+            line-height: 1.4;
+        }
+
+        .accordion-stats {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 1rem;
+            margin-bottom: 1rem;
+        }
+
+        .stat-box {
+            text-align: center;
+            padding: 0.75rem;
+            background: var(--bg-dark);
+            border-radius: 0.5rem;
+        }
+
+        .stat-value {
+            font-size: 1.5rem;
+            font-weight: 700;
+        }
+
+        .stat-label {
+            font-size: 0.7rem;
+            color: var(--text-muted);
+            text-transform: uppercase;
+        }
+
+        .stat-box.raw .stat-value { color: var(--accent-cyan); }
+        .stat-box.summary .stat-value { color: var(--accent-purple); }
+        .stat-box.index .stat-value { color: var(--accent-yellow); }
+
+        /* Dual Stream Section */
+        .stream-log {
+            height: 400px;
+            overflow-y: auto;
+            background: var(--bg-dark);
+            border-radius: 0.5rem;
+            padding: 1rem;
+            font-family: 'Fira Code', monospace;
+            font-size: 0.8rem;
+        }
+
+        .log-entry {
+            margin-bottom: 0.75rem;
+            padding: 0.5rem;
+            border-radius: 0.25rem;
+            animation: slideIn 0.3s ease;
+        }
+
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateX(-10px); }
+            to { opacity: 1; transform: translateX(0); }
+        }
+
+        .log-entry.reflex {
+            background: rgba(16, 185, 129, 0.15);
+            border-left: 2px solid var(--accent-green);
+        }
+
+        .log-entry.thought {
+            background: rgba(139, 92, 246, 0.15);
+            border-left: 2px solid var(--accent-purple);
+        }
+
+        .log-entry.user {
+            background: rgba(59, 130, 246, 0.15);
+            border-left: 2px solid #3b82f6;
+        }
+
+        .log-tag {
+            font-weight: 600;
+            font-size: 0.7rem;
+            margin-bottom: 0.25rem;
+        }
+
+        .log-tag.reflex { color: var(--accent-green); }
+        .log-tag.thought { color: var(--accent-purple); }
+        .log-tag.user { color: #3b82f6; }
+
+        .log-text {
+            color: var(--text-secondary);
+        }
+
+        /* Chat Input */
+        .chat-input-container {
+            display: flex;
+            gap: 0.75rem;
+            margin-top: 1rem;
+        }
+
+        .chat-input {
+            flex: 1;
+            background: var(--bg-dark);
+            border: 1px solid var(--border-color);
+            border-radius: 0.5rem;
+            padding: 0.75rem 1rem;
+            color: var(--text-primary);
+            font-size: 0.875rem;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        .chat-input:focus {
+            border-color: var(--accent-purple);
+        }
+
+        .send-btn {
+            background: linear-gradient(135deg, var(--accent-purple), var(--accent-pink));
+            color: white;
+            border: none;
+            padding: 0.75rem 1.5rem;
+            border-radius: 0.5rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.1s, opacity 0.2s;
+        }
+
+        .send-btn:hover {
+            opacity: 0.9;
+        }
+
+        .send-btn:active {
+            transform: scale(0.98);
+        }
+
+        /* Event Injection */
+        .event-buttons {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+            margin-top: 1rem;
+        }
+
+        .event-btn {
+            background: var(--bg-dark);
+            border: 1px solid var(--border-color);
+            color: var(--text-secondary);
+            padding: 0.5rem 1rem;
+            border-radius: 0.5rem;
+            font-size: 0.75rem;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .event-btn:hover {
+            background: var(--bg-card-hover);
+            border-color: var(--accent-purple);
+            color: var(--text-primary);
+        }
+
+        .event-btn.negative { border-color: var(--accent-red); }
+        .event-btn.positive { border-color: var(--accent-green); }
+
+        /* Connection Status */
+        .connection-status {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 0.75rem;
+            color: var(--text-muted);
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--accent-red);
+        }
+
+        .status-dot.connected {
+            background: var(--accent-green);
+        }
+
+        /* Defense Alert */
+        .defense-alert {
+            background: rgba(239, 68, 68, 0.2);
+            border: 1px solid var(--accent-red);
+            border-radius: 0.5rem;
+            padding: 0.75rem;
+            margin-top: 1rem;
+            display: none;
+        }
+
+        .defense-alert.active {
+            display: block;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+
+        .defense-title {
+            color: var(--accent-red);
+            font-weight: 600;
+            font-size: 0.875rem;
+        }
+
+        .defense-list {
+            color: var(--text-secondary);
+            font-size: 0.8rem;
+            margin-top: 0.25rem;
+        }
+    </style>
+</head>
+<body>
+    <header class="header">
+        <h1>Ego-Tree Dashboard</h1>
+        <div class="agent-name" id="agentName">Loading...</div>
+    </header>
+
+    <main class="dashboard">
+        <!-- Rubber Band Visualization -->
+        <div class="card">
+            <div class="card-header">
+                <h2>🎯 Rubber Band</h2>
+                <span class="badge">Personality</span>
+            </div>
+            <div class="card-body">
+                <div id="traitBars"></div>
+                
+                <div class="drift-indicator">
+                    <div class="drift-value" id="driftValue">0.00</div>
+                    <div style="color: var(--text-muted); font-size: 0.75rem;">Personality Drift</div>
+                </div>
+                
+                <div class="stress-meter">
+                    <div style="display: flex; justify-content: space-between; font-size: 0.875rem;">
+                        <span>Stress</span>
+                        <span id="stressValue">0%</span>
+                    </div>
+                    <div class="stress-bar">
+                        <div class="stress-fill" id="stressFill" style="width: 0%"></div>
+                    </div>
+                </div>
+
+                <div class="defense-alert" id="defenseAlert">
+                    <div class="defense-title">⚠️ Defense Mechanism Active</div>
+                    <div class="defense-list" id="defenseList"></div>
+                </div>
+
+                <div class="event-buttons">
+                    <button class="event-btn positive" onclick="injectEvent('Viewer donated $50!', 'POSITIVE', 0.7)">💰 Donation</button>
+                    <button class="event-btn positive" onclick="injectEvent('Chat is loving the stream!', 'POSITIVE', 0.5)">❤️ Praise</button>
+                    <button class="event-btn" onclick="tickRecovery()">😌 Recovery Tick</button>
+                    <button class="event-btn negative" onclick="injectEvent('Game Over - Lost to final boss', 'NEGATIVE', 0.8)">💀 Game Over</button>
+                    <button class="event-btn negative" onclick="injectEvent('Troll: You suck at this!', 'VERY_NEGATIVE', 0.9)">😡 Troll</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Accordion Visualization -->
+        <div class="card">
+            <div class="card-header">
+                <h2>📚 Accordion Memory</h2>
+                <span class="badge">Saga</span>
+            </div>
+            <div class="card-body">
+                <div class="accordion-stats">
+                    <div class="stat-box raw">
+                        <div class="stat-value" id="rawCount">0</div>
+                        <div class="stat-label">Raw Events</div>
+                    </div>
+                    <div class="stat-box summary">
+                        <div class="stat-value" id="summaryCount">0</div>
+                        <div class="stat-label">Summaries</div>
+                    </div>
+                    <div class="stat-box index">
+                        <div class="stat-value" id="indexCount">0</div>
+                        <div class="stat-label">Archived</div>
+                    </div>
+                </div>
+                <div class="saga-container" id="sagaContainer"></div>
+            </div>
+        </div>
+
+        <!-- Dual Stream Visualization -->
+        <div class="card">
+            <div class="card-header">
+                <h2>💬 Dual Stream</h2>
+                <div class="connection-status">
+                    <div class="status-dot" id="statusDot"></div>
+                    <span id="statusText">Connecting...</span>
+                </div>
+            </div>
+            <div class="card-body">
+                <div class="stream-log" id="streamLog"></div>
+                <div class="chat-input-container">
+                    <input type="text" class="chat-input" id="chatInput" placeholder="Send a message..." onkeypress="handleKeyPress(event)">
+                    <button class="send-btn" onclick="sendChat()">Send</button>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        // State
+        let ws = null;
+        let reconnectAttempts = 0;
+
+        // Trait names for display
+        const traitNames = {
+            O: 'Openness',
+            C: 'Conscientiousness', 
+            E: 'Extraversion',
+            A: 'Agreeableness',
+            N: 'Neuroticism'
+        };
+
+        // Initialize
+        document.addEventListener('DOMContentLoaded', () => {
+            initTraitBars();
+            connectWebSocket();
+            fetchInitialState();
+            fetchSaga();
+        });
+
+        // WebSocket
+        function connectWebSocket() {
+            ws = new WebSocket(`ws://${window.location.host}/ws`);
+            
+            ws.onopen = () => {
+                document.getElementById('statusDot').classList.add('connected');
+                document.getElementById('statusText').textContent = 'Connected';
+                reconnectAttempts = 0;
+            };
+            
+            ws.onmessage = (event) => {
+                const data = JSON.parse(event.data);
+                if (data.type === 'state_update') {
+                    updatePsyche(data.psyche);
+                    updateSagaStats(data.saga_stats);
+                    fetchSaga();
+                }
+            };
+            
+            ws.onclose = () => {
+                document.getElementById('statusDot').classList.remove('connected');
+                document.getElementById('statusText').textContent = 'Disconnected';
+                
+                // Reconnect with backoff
+                if (reconnectAttempts < 5) {
+                    setTimeout(() => {
+                        reconnectAttempts++;
+                        connectWebSocket();
+                    }, 1000 * reconnectAttempts);
+                }
+            };
+        }
+
+        // Initialize trait bars
+        function initTraitBars() {
+            const container = document.getElementById('traitBars');
+            container.innerHTML = '';
+            
+            for (const [key, name] of Object.entries(traitNames)) {
+                container.innerHTML += `
+                    <div class="trait-bar-container">
+                        <div class="trait-label">
+                            <span class="trait-name">${name}</span>
+                            <span class="trait-value" id="trait-${key}-value">0.50</span>
+                        </div>
+                        <div class="trait-bar-wrapper">
+                            <div class="trait-bar-base" id="trait-${key}-base" style="width: 50%"></div>
+                            <div class="trait-bar-current" id="trait-${key}-current" style="width: 50%"></div>
+                        </div>
+                    </div>
+                `;
+            }
+        }
+
+        // Fetch initial state
+        async function fetchInitialState() {
+            try {
+                const res = await fetch('/tree');
+                const data = await res.json();
+                document.getElementById('agentName').textContent = data.agent_name;
+                updatePsyche(data.psyche);
+                updateSagaStats(data.saga_stats);
+            } catch (e) {
+                console.error('Failed to fetch initial state:', e);
+            }
+        }
+
+        // Update psyche visualization
+        function updatePsyche(psyche) {
+            // Update trait bars
+            for (const [key, name] of Object.entries(traitNames)) {
+                const baseVal = psyche.base[key] || 0.5;
+                const currentVal = psyche.current[key] || 0.5;
+                
+                document.getElementById(`trait-${key}-base`).style.width = `${baseVal * 100}%`;
+                document.getElementById(`trait-${key}-current`).style.width = `${currentVal * 100}%`;
+                document.getElementById(`trait-${key}-value`).textContent = currentVal.toFixed(2);
+            }
+            
+            // Update drift
+            document.getElementById('driftValue').textContent = psyche.drift.toFixed(3);
+            
+            // Update stress
+            const stress = psyche.stress || 0;
+            document.getElementById('stressValue').textContent = `${stress.toFixed(0)}%`;
+            document.getElementById('stressFill').style.width = `${stress}%`;
+            
+            // Update defense alert
+            const defenses = psyche.active_defenses || [];
+            const alert = document.getElementById('defenseAlert');
+            if (defenses.length > 0) {
+                alert.classList.add('active');
+                document.getElementById('defenseList').textContent = defenses.join(', ');
+            } else {
+                alert.classList.remove('active');
+            }
+        }
+
+        // Update saga stats
+        function updateSagaStats(stats) {
+            document.getElementById('rawCount').textContent = stats.raw_events || 0;
+            document.getElementById('summaryCount').textContent = stats.summaries || 0;
+            document.getElementById('indexCount').textContent = stats.archived_chapters || 0;
+        }
+
+        // Fetch saga nodes
+        async function fetchSaga() {
+            try {
+                const res = await fetch('/saga');
+                const data = await res.json();
+                renderSaga(data.nodes);
+            } catch (e) {
+                console.error('Failed to fetch saga:', e);
+            }
+        }
+
+        // Render saga nodes
+        function renderSaga(nodes) {
+            const container = document.getElementById('sagaContainer');
+            container.innerHTML = '';
+            
+            nodes.forEach(node => {
+                const div = document.createElement('div');
+                div.className = `saga-node ${node.type}`;
+                
+                if (node.type === 'raw') {
+                    div.innerHTML = `
+                        <div class="node-header">
+                            <span class="node-type">Raw Event</span>
+                            <span class="node-meta">${node.timestamp?.split('T')[1]?.slice(0,5) || ''}</span>
+                        </div>
+                        <div class="node-content">${node.content}</div>
+                    `;
+                } else if (node.type === 'summary') {
+                    div.innerHTML = `
+                        <div class="node-header">
+                            <span class="node-type">Summary (${node.event_count} events)</span>
+                            <span class="node-meta">${node.time_range}</span>
+                        </div>
+                        <div class="node-content">${node.content}</div>
+                    `;
+                } else if (node.type === 'index') {
+                    div.innerHTML = `
+                        <div class="node-header">
+                            <span class="node-type">Archived</span>
+                            <span class="node-meta">${node.event_count} events</span>
+                        </div>
+                        <div class="node-content">${node.title}</div>
+                    `;
+                }
+                
+                container.appendChild(div);
+            });
+        }
+
+        // Add log entry
+        function addLogEntry(type, text, tag) {
+            const log = document.getElementById('streamLog');
+            const entry = document.createElement('div');
+            entry.className = `log-entry ${type}`;
+            entry.innerHTML = `
+                <div class="log-tag ${type}">${tag}</div>
+                <div class="log-text">${text}</div>
+            `;
+            log.appendChild(entry);
+            log.scrollTop = log.scrollHeight;
+        }
+
+        // Send chat message
+        async function sendChat() {
+            const input = document.getElementById('chatInput');
+            const message = input.value.trim();
+            if (!message) return;
+            
+            input.value = '';
+            addLogEntry('user', message, '[USER]');
+            
+            try {
+                const res = await fetch('/chat', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ message })
+                });
+                
+                const data = await res.json();
+                
+                // Show reflex first
+                addLogEntry('reflex', data.reflex, `[FAST REFLEX] ${data.latency_ms.system1.toFixed(0)}ms`);
+                
+                // Show thought after small delay
+                setTimeout(() => {
+                    addLogEntry('thought', data.reflection, `[SLOW THOUGHT] ${data.latency_ms.system2.toFixed(0)}ms`);
+                }, 300);
+                
+            } catch (e) {
+                addLogEntry('thought', 'Error: ' + e.message, '[ERROR]');
+            }
+        }
+
+        // Handle enter key
+        function handleKeyPress(event) {
+            if (event.key === 'Enter') {
+                sendChat();
+            }
+        }
+
+        // Inject event
+        async function injectEvent(content, valence, importance) {
+            try {
+                await fetch('/event', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ content, valence, importance })
+                });
+                addLogEntry('user', content, `[EVENT: ${valence}]`);
+            } catch (e) {
+                console.error('Failed to inject event:', e);
+            }
+        }
+
+        // Tick recovery
+        async function tickRecovery() {
+            try {
+                await fetch('/tick', { method: 'POST' });
+                addLogEntry('reflex', 'Recovery tick applied', '[SYSTEM]');
+            } catch (e) {
+                console.error('Failed to tick:', e);
+            }
+        }
+    </script>
+</body>
+</html>
