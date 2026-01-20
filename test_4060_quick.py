@@ -22,7 +22,7 @@ from model_config import DualModelConfig
 # =============================================================================
 
 # Set to True to use real models (requires GPU)
-USE_REAL_MODELS = False
+USE_REAL_MODELS = True
 
 # Set to True to download models from ModelScope (China mirror)
 # Can also be set via environment variable: USE_MODELSCOPE=true

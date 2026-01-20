@@ -231,6 +231,7 @@ class TransformersRetrieverLLM:
             max_seq_length=2048,
             dtype=None,
             load_in_4bit=True,
+            local_files_only=True,  # Prevent HuggingFace Hub access
         )
         
         # Load LoRA adapter if specified
@@ -249,10 +250,18 @@ class TransformersRetrieverLLM:
         """Synchronous generation (to be wrapped in async)."""
         self._ensure_loaded()
         
-        inputs = self._tokenizer(prompt, return_tensors="pt").to(self._model.device)
+        # Use chat template for Qwen3 models with thinking disabled
+        messages = [{"role": "user", "content": prompt}]
+        inputs = self._tokenizer.apply_chat_template(
+            messages,
+            tokenize=True,
+            add_generation_prompt=True,
+            return_tensors="pt",
+            enable_thinking=False,  # Disable thinking mode for direct responses
+        ).to(self._model.device)
         
         outputs = self._model.generate(
-            **inputs,
+            input_ids=inputs,
             max_new_tokens=max_tokens,
             do_sample=True,
             temperature=0.7,
@@ -260,11 +269,11 @@ class TransformersRetrieverLLM:
             use_cache=True,
         )
         
-        response = self._tokenizer.decode(outputs[0], skip_special_tokens=True)
-        
-        # Extract only the new generated part
-        if prompt in response:
-            response = response.replace(prompt, "").strip()
+        # Decode only the newly generated tokens (exclude input)
+        response = self._tokenizer.decode(
+            outputs[0][inputs.shape[1]:], 
+            skip_special_tokens=True
+        ).strip()
         
         return response
     
@@ -320,6 +329,7 @@ class TransformersSpeakerLLM:
             max_seq_length=512,  # Reflex is short
             dtype=None,
             load_in_4bit=True,
+            local_files_only=True,  # Prevent HuggingFace Hub access
         )
         
         FastLanguageModel.for_inference(model)
@@ -347,6 +357,7 @@ class TransformersSpeakerLLM:
             max_seq_length=2048,
             dtype=None,
             load_in_4bit=True,
+            local_files_only=True,  # Prevent HuggingFace Hub access
         )
         
         # Load LoRA adapter if specified
@@ -362,10 +373,18 @@ class TransformersSpeakerLLM:
     
     def _generate_sync(self, model, tokenizer, prompt: str, max_tokens: int) -> str:
         """Synchronous generation."""
-        inputs = tokenizer(prompt, return_tensors="pt").to(model.device)
+        # Use chat template for Qwen3 models with thinking disabled
+        messages = [{"role": "user", "content": prompt}]
+        inputs = tokenizer.apply_chat_template(
+            messages,
+            tokenize=True,
+            add_generation_prompt=True,
+            return_tensors="pt",
+            enable_thinking=False,  # Disable thinking mode for direct responses
+        ).to(model.device)
         
         outputs = model.generate(
-            **inputs,
+            input_ids=inputs,
             max_new_tokens=max_tokens,
             do_sample=True,
             temperature=0.7,
@@ -373,11 +392,11 @@ class TransformersSpeakerLLM:
             use_cache=True,
         )
         
-        response = tokenizer.decode(outputs[0], skip_special_tokens=True)
-        
-        # Extract only new content
-        if prompt in response:
-            response = response.replace(prompt, "").strip()
+        # Decode only the newly generated tokens (exclude input)
+        response = tokenizer.decode(
+            outputs[0][inputs.shape[1]:], 
+            skip_special_tokens=True
+        ).strip()
         
         return response
     
@@ -738,6 +757,7 @@ class EgoCore:
         
         # Step 3: Synthesize full response
         recent_events = self._get_recent_events_text()
+        agenda_context = self.tree_manager.tree.agenda.to_prompt_section() or "No current agenda."
         
         prompt = format_synthesis_prompt(
             agent_name=self.tree_manager.tree.agent_name,
@@ -750,6 +770,7 @@ class EgoCore:
             recent_events=recent_events,
             user_message=user_message,
             reflex_response=reflex,
+            agenda_context=agenda_context,
         )
         
         # Use Speaker LLM for response synthesis
@@ -1088,8 +1109,10 @@ class TransformersGatekeeper:
     def __init__(
         self,
         model_name: str = "unsloth/Qwen3-0.6B-Instruct-bnb-4bit",
+        use_modelscope: bool = False,
     ):
         self.model_name = model_name
+        self.use_modelscope = use_modelscope
         self._model = None
         self._tokenizer = None
     
@@ -1103,13 +1126,18 @@ class TransformersGatekeeper:
         except ImportError:
             raise ImportError("Install unsloth: pip install unsloth")
         
-        print(f"Loading Gatekeeper model: {self.model_name}")
+        print(f"Loading Gatekeeper model: {self.model_name} (ModelScope: {self.use_modelscope})")
+        
+        # Resolve model path (download if needed)
+        from model_utils import get_model_path
+        model_path = get_model_path(self.model_name, self.use_modelscope)
         
         model, tokenizer = FastLanguageModel.from_pretrained(
-            model_name=self.model_name,
+            model_name=model_path,
             max_seq_length=256,  # Very short context for classification
             dtype=None,
             load_in_4bit=True,
+            local_files_only=True,  # Prevent HuggingFace Hub access
         )
         
         FastLanguageModel.for_inference(model)
@@ -1121,20 +1149,28 @@ class TransformersGatekeeper:
         """Synchronous generation."""
         self._ensure_loaded()
         
-        inputs = self._tokenizer(prompt, return_tensors="pt").to(self._model.device)
+        # Use chat template for Qwen3 models with thinking disabled
+        messages = [{"role": "user", "content": prompt}]
+        inputs = self._tokenizer.apply_chat_template(
+            messages,
+            tokenize=True,
+            add_generation_prompt=True,
+            return_tensors="pt",
+            enable_thinking=False,  # Disable thinking mode for direct responses
+        ).to(self._model.device)
         
         outputs = self._model.generate(
-            **inputs,
+            input_ids=inputs,
             max_new_tokens=max_tokens,
             do_sample=False,  # Greedy for consistency
             use_cache=True,
         )
         
-        response = self._tokenizer.decode(outputs[0], skip_special_tokens=True)
-        
-        # Extract only new content
-        if prompt in response:
-            response = response.replace(prompt, "").strip()
+        # Decode only the newly generated tokens (exclude input)
+        response = self._tokenizer.decode(
+            outputs[0][inputs.shape[1]:], 
+            skip_special_tokens=True
+        ).strip()
         
         return response
     
@@ -1221,10 +1257,10 @@ class CognitiveRouter:
         prompt = format_router_prompt(message, context)
         
         try:
-            # Classify with aggressive timeout (50ms)
+            # Classify with aggressive timeout (1000ms for RTX 4060)
             raw_response = await asyncio.wait_for(
                 self.gatekeeper.classify(prompt, max_tokens=20),
-                timeout=0.05
+                timeout=1.0
             )
             return parse_router_response(raw_response)
         except asyncio.TimeoutError:
@@ -1516,11 +1552,15 @@ class AdaptiveEgoCore:
             neuroticism=big_five["N"],
         )
         
+        # Get agenda context for the response
+        agenda_context = self.tree_manager.tree.agenda.to_prompt_section() or "No current agenda."
+        
         prompt = format_direct_response_prompt(
             agent_name=self.tree_manager.tree.agent_name,
             message=user_message,
             mood=mood,
             big_five=big_five,
+            agenda_context=agenda_context,
         )
         
         response = await self.speaker_llm.generate_response(prompt, max_tokens=50)
@@ -1671,6 +1711,7 @@ class AdaptiveEgoCore:
         
         # Get recent events for context
         recent_events = self._get_recent_events_text()
+        agenda_context = self.tree_manager.tree.agenda.to_prompt_section() or "No current agenda."
         
         # Synthesize response
         prompt = format_synthesis_prompt(
@@ -1684,6 +1725,7 @@ class AdaptiveEgoCore:
             recent_events=recent_events,
             user_message=user_message,
             reflex_response="",  # Bridge handled separately
+            agenda_context=agenda_context,
         )
         
         response = await self.speaker_llm.generate_response(prompt, max_tokens=150)
@@ -1808,6 +1850,8 @@ def create_adaptive_ego_core_from_config(
     tree_manager: TreeManager,
     config: Optional["DualModelConfig"] = None,
     use_rule_based_gating: bool = False,
+    use_modelscope: bool = False,
+    vector_search: Optional[VectorSearchInterface] = None,
 ) -> AdaptiveEgoCore:
     """
     Create an AdaptiveEgoCore from a DualModelConfig.
@@ -1816,6 +1860,8 @@ def create_adaptive_ego_core_from_config(
         tree_manager: The TreeManager for this agent
         config: Model configuration (uses default if None)
         use_rule_based_gating: Use rule-based classification
+        use_modelscope: If True, download models from ModelScope (China mirror)
+        vector_search: Optional vector search implementation (defaults to ChromaVectorSearch)
         
     Returns:
         Configured AdaptiveEgoCore instance
@@ -1827,20 +1873,32 @@ def create_adaptive_ego_core_from_config(
     except ImportError:
         return create_adaptive_ego_core(tree_manager, use_mock=True)
     
+    # Use ChromaVectorSearch if no vector_search provided
+    if vector_search is None:
+        try:
+            from vector_storage import ChromaVectorSearch
+            vector_search = ChromaVectorSearch()
+        except ImportError:
+            # Fallback to mock if ChromaDB not available
+            vector_search = MockVectorSearch()
+    
     # Gatekeeper uses the reflex model (smallest)
     gatekeeper = TransformersGatekeeper(
         model_name=config.reflex_model.model_name,
+        use_modelscope=use_modelscope,
     )
     
     retriever_llm = TransformersRetrieverLLM(
         model_name=config.retriever_model.model_name,
         lora_path=config.retriever_lora_path or config.retriever_model.lora_path,
+        use_modelscope=use_modelscope,
     )
     
     speaker_llm = TransformersSpeakerLLM(
         reflex_model=config.reflex_model.model_name,
         response_model=config.speaker_model.model_name,
         lora_path=config.speaker_lora_path or config.speaker_model.lora_path,
+        use_modelscope=use_modelscope,
     )
     
     return AdaptiveEgoCore(
@@ -1848,6 +1906,6 @@ def create_adaptive_ego_core_from_config(
         gatekeeper=gatekeeper,
         speaker_llm=speaker_llm,
         retriever_llm=retriever_llm,
-        vector_search=MockVectorSearch(),
+        vector_search=vector_search,
         use_rule_based_gating=use_rule_based_gating,
     )

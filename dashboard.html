@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -57,7 +58,7 @@
         }
 
         .agent-name {
-            background: rgba(255,255,255,0.2);
+            background: rgba(255, 255, 255, 0.2);
             padding: 0.5rem 1rem;
             border-radius: 9999px;
             font-size: 0.875rem;
@@ -166,6 +167,7 @@
             font-size: 2rem;
             font-weight: 700;
             background: linear-gradient(135deg, var(--accent-purple), var(--accent-pink));
+            background-clip: text;
             -webkit-background-clip: text;
             -webkit-text-fill-color: transparent;
         }
@@ -192,24 +194,181 @@
         }
 
         /* Accordion Section */
+        .memory-accordion {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+
+        .accordion-section {
+            background: var(--bg-dark);
+            border-radius: 0.5rem;
+            overflow: hidden;
+            border: 1px solid var(--border-color);
+        }
+
+        .accordion-header {
+            padding: 0.75rem 1rem;
+            cursor: pointer;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            transition: background 0.2s;
+        }
+
+        .accordion-header:hover {
+            background: var(--bg-card-hover);
+        }
+
+        .accordion-header.root {
+            border-left: 3px solid var(--accent-purple);
+        }
+
+        .accordion-header.psyche {
+            border-left: 3px solid var(--accent-pink);
+        }
+
+        .accordion-header.agenda {
+            border-left: 3px solid var(--accent-green);
+        }
+
+        .accordion-header.saga {
+            border-left: 3px solid var(--accent-cyan);
+        }
+
+        .accordion-title {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-weight: 600;
+            font-size: 0.85rem;
+        }
+
+        .accordion-badge {
+            font-size: 0.65rem;
+            padding: 0.15rem 0.5rem;
+            border-radius: 9999px;
+            background: rgba(139, 92, 246, 0.2);
+            color: var(--accent-purple);
+        }
+
+        .accordion-header.root .accordion-badge {
+            background: rgba(139, 92, 246, 0.2);
+            color: var(--accent-purple);
+        }
+
+        .accordion-header.psyche .accordion-badge {
+            background: rgba(236, 72, 153, 0.2);
+            color: var(--accent-pink);
+        }
+
+        .accordion-header.agenda .accordion-badge {
+            background: rgba(16, 185, 129, 0.2);
+            color: var(--accent-green);
+        }
+
+        .accordion-header.saga .accordion-badge {
+            background: rgba(6, 182, 212, 0.2);
+            color: var(--accent-cyan);
+        }
+
+        .accordion-arrow {
+            transition: transform 0.2s;
+            color: var(--text-muted);
+        }
+
+        .accordion-section.open .accordion-arrow {
+            transform: rotate(180deg);
+        }
+
+        .accordion-content {
+            display: grid;
+            grid-template-rows: 0fr;
+            transition: grid-template-rows 0.3s ease-out;
+        }
+
+        .accordion-section.open .accordion-content {
+            grid-template-rows: 1fr;
+        }
+
+        .accordion-body {
+            overflow: hidden;
+            min-height: 0;
+            padding: 0.75rem 1rem;
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+            border-top: 1px solid var(--border-color);
+        }
+
+        .info-row {
+            display: flex;
+            margin-bottom: 0.5rem;
+        }
+
+        .info-label {
+            color: var(--text-muted);
+            min-width: 80px;
+            font-size: 0.7rem;
+            text-transform: uppercase;
+        }
+
+        .info-value {
+            flex: 1;
+            color: var(--text-secondary);
+        }
+
+        .phrase-list,
+        .task-list {
+            padding-left: 1rem;
+            margin: 0.25rem 0;
+        }
+
+        .phrase-list li,
+        .task-list li {
+            margin-bottom: 0.25rem;
+            color: var(--text-secondary);
+            font-size: 0.75rem;
+        }
+
+        .trait-mini {
+            display: flex;
+            gap: 0.5rem;
+            flex-wrap: wrap;
+            margin-top: 0.5rem;
+        }
+
+        .trait-chip {
+            background: var(--bg-card);
+            padding: 0.2rem 0.5rem;
+            border-radius: 0.25rem;
+            font-size: 0.7rem;
+        }
+
         .saga-container {
             display: flex;
             flex-direction: column;
             gap: 0.5rem;
-            max-height: 400px;
+            max-height: 200px;
             overflow-y: auto;
         }
 
         .saga-node {
-            padding: 0.75rem 1rem;
-            border-radius: 0.5rem;
-            font-size: 0.8rem;
+            padding: 0.5rem 0.75rem;
+            border-radius: 0.25rem;
+            font-size: 0.75rem;
             animation: fadeIn 0.3s ease;
         }
 
         @keyframes fadeIn {
-            from { opacity: 0; transform: translateY(-10px); }
-            to { opacity: 1; transform: translateY(0); }
+            from {
+                opacity: 0;
+                transform: translateY(-10px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
         }
 
         .saga-node.raw {
@@ -230,54 +389,93 @@
         .node-header {
             display: flex;
             justify-content: space-between;
-            margin-bottom: 0.25rem;
+            margin-bottom: 0.15rem;
         }
 
         .node-type {
             font-weight: 600;
             text-transform: uppercase;
-            font-size: 0.65rem;
+            font-size: 0.6rem;
             letter-spacing: 0.05em;
         }
 
         .node-meta {
             color: var(--text-muted);
-            font-size: 0.7rem;
+            font-size: 0.65rem;
         }
 
         .node-content {
             color: var(--text-secondary);
-            line-height: 1.4;
+            line-height: 1.3;
         }
 
-        .accordion-stats {
+        .memory-stats {
             display: grid;
-            grid-template-columns: repeat(3, 1fr);
-            gap: 1rem;
-            margin-bottom: 1rem;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 0.5rem;
+            margin-bottom: 0.75rem;
         }
 
         .stat-box {
             text-align: center;
-            padding: 0.75rem;
+            padding: 0.5rem;
             background: var(--bg-dark);
             border-radius: 0.5rem;
         }
 
         .stat-value {
-            font-size: 1.5rem;
+            font-size: 1.25rem;
             font-weight: 700;
         }
 
         .stat-label {
-            font-size: 0.7rem;
+            font-size: 0.6rem;
             color: var(--text-muted);
             text-transform: uppercase;
         }
 
-        .stat-box.raw .stat-value { color: var(--accent-cyan); }
-        .stat-box.summary .stat-value { color: var(--accent-purple); }
-        .stat-box.index .stat-value { color: var(--accent-yellow); }
+        .stat-box.root .stat-value {
+            color: var(--accent-purple);
+        }
+
+        .stat-box.psyche .stat-value {
+            color: var(--accent-pink);
+        }
+
+        .stat-box.agenda .stat-value {
+            color: var(--accent-green);
+        }
+
+        .stat-box.saga .stat-value {
+            color: var(--accent-cyan);
+        }
+
+        .lore-text {
+            font-style: italic;
+            line-height: 1.4;
+            color: var(--text-muted);
+        }
+
+        .goal-current {
+            background: rgba(16, 185, 129, 0.15);
+            padding: 0.5rem;
+            border-radius: 0.25rem;
+            margin-bottom: 0.5rem;
+        }
+
+        .defense-chips {
+            display: flex;
+            gap: 0.25rem;
+            flex-wrap: wrap;
+        }
+
+        .defense-chip {
+            background: rgba(239, 68, 68, 0.2);
+            color: var(--accent-red);
+            padding: 0.15rem 0.4rem;
+            border-radius: 0.25rem;
+            font-size: 0.65rem;
+        }
 
         /* Dual Stream Section */
         .stream-log {
@@ -298,8 +496,15 @@
         }
 
         @keyframes slideIn {
-            from { opacity: 0; transform: translateX(-10px); }
-            to { opacity: 1; transform: translateX(0); }
+            from {
+                opacity: 0;
+                transform: translateX(-10px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateX(0);
+            }
         }
 
         .log-entry.reflex {
@@ -323,9 +528,17 @@
             margin-bottom: 0.25rem;
         }
 
-        .log-tag.reflex { color: var(--accent-green); }
-        .log-tag.thought { color: var(--accent-purple); }
-        .log-tag.user { color: #3b82f6; }
+        .log-tag.reflex {
+            color: var(--accent-green);
+        }
+
+        .log-tag.thought {
+            color: var(--accent-purple);
+        }
+
+        .log-tag.user {
+            color: #3b82f6;
+        }
 
         .log-text {
             color: var(--text-secondary);
@@ -398,8 +611,101 @@
             color: var(--text-primary);
         }
 
-        .event-btn.negative { border-color: var(--accent-red); }
-        .event-btn.positive { border-color: var(--accent-green); }
+        .event-btn.negative {
+            border-color: var(--accent-red);
+        }
+
+        .event-btn.positive {
+            border-color: var(--accent-green);
+        }
+
+        /* Agenda Controls */
+        .agenda-controls {
+            display: flex;
+            gap: 0.5rem;
+            margin-bottom: 0.5rem;
+        }
+
+        .agenda-input {
+            flex: 1;
+            background: var(--bg-dark);
+            border: 1px solid var(--border-color);
+            border-radius: 0.25rem;
+            padding: 0.4rem 0.5rem;
+            color: var(--text-primary);
+            font-size: 0.8rem;
+        }
+
+        .agenda-btn {
+            padding: 0.3rem 0.6rem;
+            border-radius: 0.25rem;
+            border: 1px solid var(--border-color);
+            background: var(--bg-card);
+            color: var(--text-secondary);
+            cursor: pointer;
+            font-size: 0.75rem;
+        }
+
+        .agenda-btn:hover {
+            background: var(--bg-card-hover);
+            color: var(--text-primary);
+        }
+
+        .task-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: var(--bg-dark);
+            padding: 0.3rem 0.5rem;
+            border-radius: 0.25rem;
+            margin-bottom: 0.25rem;
+            border: 1px solid transparent;
+        }
+
+        .task-item:hover {
+            border-color: var(--border-color);
+        }
+
+        .delete-task-btn {
+            background: none;
+            border: none;
+            color: var(--text-muted);
+            cursor: pointer;
+            font-size: 1rem;
+            padding: 0 0.25rem;
+        }
+
+        .delete-task-btn:hover {
+            color: var(--accent-red);
+        }
+
+        .task-checkbox-wrapper {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            flex: 1;
+        }
+
+        .task-checkbox {
+            width: 16px;
+            height: 16px;
+            cursor: pointer;
+            accent-color: var(--accent-green);
+        }
+
+        .task-text {
+            cursor: pointer;
+            flex: 1;
+        }
+
+        .task-text.strikethrough {
+            text-decoration: line-through;
+            color: var(--text-muted);
+        }
+
+        .task-item.completed {
+            opacity: 0.7;
+        }
 
         /* Connection Status */
         .connection-status {
@@ -437,8 +743,15 @@
         }
 
         @keyframes pulse {
-            0%, 100% { opacity: 1; }
-            50% { opacity: 0.7; }
+
+            0%,
+            100% {
+                opacity: 1;
+            }
+
+            50% {
+                opacity: 0.7;
+            }
         }
 
         .defense-title {
@@ -454,6 +767,7 @@
         }
     </style>
 </head>
+
 <body>
     <header class="header">
         <h1>Ego-Tree Dashboard</h1>
@@ -469,12 +783,12 @@
             </div>
             <div class="card-body">
                 <div id="traitBars"></div>
-                
+
                 <div class="drift-indicator">
                     <div class="drift-value" id="driftValue">0.00</div>
                     <div style="color: var(--text-muted); font-size: 0.75rem;">Personality Drift</div>
                 </div>
-                
+
                 <div class="stress-meter">
                     <div style="display: flex; justify-content: space-between; font-size: 0.875rem;">
                         <span>Stress</span>
@@ -491,37 +805,169 @@
                 </div>
 
                 <div class="event-buttons">
-                    <button class="event-btn positive" onclick="injectEvent('Viewer donated $50!', 'POSITIVE', 0.7)">💰 Donation</button>
-                    <button class="event-btn positive" onclick="injectEvent('Chat is loving the stream!', 'POSITIVE', 0.5)">❤️ Praise</button>
+                    <button class="event-btn positive" onclick="injectEvent('Viewer donated $50!', 'POSITIVE', 0.7)">💰
+                        Donation</button>
+                    <button class="event-btn positive"
+                        onclick="injectEvent('Chat is loving the stream!', 'POSITIVE', 0.5)">❤️ Praise</button>
                     <button class="event-btn" onclick="tickRecovery()">😌 Recovery Tick</button>
-                    <button class="event-btn negative" onclick="injectEvent('Game Over - Lost to final boss', 'NEGATIVE', 0.8)">💀 Game Over</button>
-                    <button class="event-btn negative" onclick="injectEvent('Troll: You suck at this!', 'VERY_NEGATIVE', 0.9)">😡 Troll</button>
+                    <button class="event-btn negative"
+                        onclick="injectEvent('Game Over - Lost to final boss', 'NEGATIVE', 0.8)">💀 Game Over</button>
+                    <button class="event-btn negative"
+                        onclick="injectEvent('Troll: You suck at this!', 'VERY_NEGATIVE', 0.9)">😡 Troll</button>
                 </div>
             </div>
         </div>
 
-        <!-- Accordion Visualization -->
+        <!-- Accordion Memory Visualization -->
         <div class="card">
             <div class="card-header">
                 <h2>📚 Accordion Memory</h2>
-                <span class="badge">Saga</span>
+                <span class="badge">Full Tree</span>
             </div>
             <div class="card-body">
-                <div class="accordion-stats">
-                    <div class="stat-box raw">
-                        <div class="stat-value" id="rawCount">0</div>
-                        <div class="stat-label">Raw Events</div>
+                <div class="memory-stats">
+                    <div class="stat-box root">
+                        <div class="stat-value">🌳</div>
+                        <div class="stat-label">Root</div>
                     </div>
-                    <div class="stat-box summary">
-                        <div class="stat-value" id="summaryCount">0</div>
-                        <div class="stat-label">Summaries</div>
+                    <div class="stat-box psyche">
+                        <div class="stat-value" id="driftMini">0.00</div>
+                        <div class="stat-label">Drift</div>
                     </div>
-                    <div class="stat-box index">
-                        <div class="stat-value" id="indexCount">0</div>
-                        <div class="stat-label">Archived</div>
+                    <div class="stat-box agenda">
+                        <div class="stat-value" id="taskCount">0</div>
+                        <div class="stat-label">Tasks</div>
+                    </div>
+                    <div class="stat-box saga">
+                        <div class="stat-value" id="eventCount">0</div>
+                        <div class="stat-label">Events</div>
                     </div>
                 </div>
-                <div class="saga-container" id="sagaContainer"></div>
+                <div class="memory-accordion" id="memoryAccordion">
+                    <!-- Root Section -->
+                    <div class="accordion-section" id="rootSection">
+                        <div class="accordion-header root" onclick="toggleAccordion('rootSection')">
+                            <div class="accordion-title">
+                                <span>🌳</span>
+                                <span>Root</span>
+                                <span class="accordion-badge">Core Identity</span>
+                            </div>
+                            <span class="accordion-arrow">▼</span>
+                        </div>
+                        <div class="accordion-content">
+                            <div class="accordion-body" id="rootBody">
+                                <div class="info-row">
+                                    <span class="info-label">Name</span>
+                                    <span class="info-value" id="rootName">Loading...</span>
+                                </div>
+                                <div class="info-row">
+                                    <span class="info-label">Race</span>
+                                    <span class="info-value" id="rootRace">-</span>
+                                </div>
+                                <div class="info-row">
+                                    <span class="info-label">Tone</span>
+                                    <span class="info-value" id="rootTone">-</span>
+                                </div>
+                                <div class="info-row" style="flex-direction:column;">
+                                    <span class="info-label">Lore</span>
+                                    <span class="lore-text" id="rootLore">-</span>
+                                </div>
+                                <div class="info-row" style="flex-direction:column; margin-top:0.5rem;">
+                                    <span class="info-label">Catchphrases</span>
+                                    <ul class="phrase-list" id="rootPhrases"></ul>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <!-- Psyche Section -->
+                    <div class="accordion-section open" id="psycheSection">
+                        <div class="accordion-header psyche" onclick="toggleAccordion('psycheSection')">
+                            <div class="accordion-title">
+                                <span>🧠</span>
+                                <span>Psyche</span>
+                                <span class="accordion-badge">PersonaForge</span>
+                            </div>
+                            <span class="accordion-arrow">▼</span>
+                        </div>
+                        <div class="accordion-content">
+                            <div class="accordion-body" id="psycheBody">
+                                <div class="info-row">
+                                    <span class="info-label">Stress</span>
+                                    <span class="info-value" id="psycheStress">0%</span>
+                                </div>
+                                <div class="info-row">
+                                    <span class="info-label">Sanity</span>
+                                    <span class="info-value" id="psycheSanity">100%</span>
+                                </div>
+                                <div class="info-row">
+                                    <span class="info-label">Resilience</span>
+                                    <span class="info-value" id="psycheResilience">0.5</span>
+                                </div>
+                                <div class="info-row" style="flex-direction:column;">
+                                    <span class="info-label">Current Personality</span>
+                                    <div class="trait-mini" id="psycheTraits"></div>
+                                </div>
+                                <div class="info-row" style="flex-direction:column; margin-top:0.5rem;">
+                                    <span class="info-label">Active Defenses</span>
+                                    <div class="defense-chips" id="psycheDefenses"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <!-- Agenda Section -->
+                    <div class="accordion-section" id="agendaSection">
+                        <div class="accordion-header agenda" onclick="toggleAccordion('agendaSection')">
+                            <div class="accordion-title">
+                                <span>🎯</span>
+                                <span>Agenda</span>
+                                <span class="accordion-badge">Live Context</span>
+                            </div>
+                            <span class="accordion-arrow">▼</span>
+                        </div>
+                        <div class="accordion-content">
+                            <div class="accordion-body" id="agendaBody">
+                                <div class="info-row" style="flex-direction:column;">
+                                    <span class="info-label">Current Goal</span>
+                                    <div class="agenda-controls">
+                                        <input type="text" class="agenda-input" id="goalInput"
+                                            placeholder="Set current goal...">
+                                        <button class="agenda-btn" onclick="setGoal()">Set</button>
+                                    </div>
+                                    <div class="goal-current" id="agendaGoal">No current goal</div>
+                                </div>
+                                <div class="info-row" style="flex-direction:column; margin-top:0.5rem;">
+                                    <span class="info-label">Task Queue</span>
+                                    <ul class="task-list" id="agendaTasks"></ul>
+                                    <div class="agenda-controls" style="margin-top: 0.5rem;">
+                                        <input type="text" class="agenda-input" id="taskInput"
+                                            placeholder="Add new task...">
+                                        <button class="agenda-btn" onclick="addTask()">Add</button>
+                                    </div>
+                                </div>
+                                <div class="info-row" style="flex-direction:column; margin-top:0.5rem;">
+                                    <span class="info-label">Aspirations</span>
+                                    <ul class="task-list" id="agendaAspirations"></ul>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <!-- Saga Section -->
+                    <div class="accordion-section open" id="sagaSection">
+                        <div class="accordion-header saga" onclick="toggleAccordion('sagaSection')">
+                            <div class="accordion-title">
+                                <span>📜</span>
+                                <span>Saga</span>
+                                <span class="accordion-badge" id="sagaBadge">0 events</span>
+                            </div>
+                            <span class="accordion-arrow">▼</span>
+                        </div>
+                        <div class="accordion-content">
+                            <div class="accordion-body">
+                                <div class="saga-container" id="sagaContainer"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
             </div>
         </div>
 
@@ -537,7 +983,8 @@
             <div class="card-body">
                 <div class="stream-log" id="streamLog"></div>
                 <div class="chat-input-container">
-                    <input type="text" class="chat-input" id="chatInput" placeholder="Send a message..." onkeypress="handleKeyPress(event)">
+                    <input type="text" class="chat-input" id="chatInput" placeholder="Send a message..."
+                        onkeypress="handleKeyPress(event)">
                     <button class="send-btn" onclick="sendChat()">Send</button>
                 </div>
             </div>
@@ -552,7 +999,7 @@
         // Trait names for display
         const traitNames = {
             O: 'Openness',
-            C: 'Conscientiousness', 
+            C: 'Conscientiousness',
             E: 'Extraversion',
             A: 'Agreeableness',
             N: 'Neuroticism'
@@ -563,32 +1010,37 @@
             initTraitBars();
             connectWebSocket();
             fetchInitialState();
-            fetchSaga();
+            fetchMemoryTree();
         });
+
+        // Toggle accordion sections
+        function toggleAccordion(sectionId) {
+            const section = document.getElementById(sectionId);
+            section.classList.toggle('open');
+        }
 
         // WebSocket
         function connectWebSocket() {
             ws = new WebSocket(`ws://${window.location.host}/ws`);
-            
+
             ws.onopen = () => {
                 document.getElementById('statusDot').classList.add('connected');
                 document.getElementById('statusText').textContent = 'Connected';
                 reconnectAttempts = 0;
             };
-            
+
             ws.onmessage = (event) => {
                 const data = JSON.parse(event.data);
                 if (data.type === 'state_update') {
                     updatePsyche(data.psyche);
-                    updateSagaStats(data.saga_stats);
-                    fetchSaga();
+                    fetchMemoryTree(); // Refresh full memory tree
                 }
             };
-            
+
             ws.onclose = () => {
                 document.getElementById('statusDot').classList.remove('connected');
                 document.getElementById('statusText').textContent = 'Disconnected';
-                
+
                 // Reconnect with backoff
                 if (reconnectAttempts < 5) {
                     setTimeout(() => {
@@ -603,7 +1055,7 @@
         function initTraitBars() {
             const container = document.getElementById('traitBars');
             container.innerHTML = '';
-            
+
             for (const [key, name] of Object.entries(traitNames)) {
                 container.innerHTML += `
                     <div class="trait-bar-container">
@@ -627,32 +1079,31 @@
                 const data = await res.json();
                 document.getElementById('agentName').textContent = data.agent_name;
                 updatePsyche(data.psyche);
-                updateSagaStats(data.saga_stats);
             } catch (e) {
                 console.error('Failed to fetch initial state:', e);
             }
         }
 
-        // Update psyche visualization
+        // Update psyche visualization (Rubber Band card)
         function updatePsyche(psyche) {
             // Update trait bars
             for (const [key, name] of Object.entries(traitNames)) {
                 const baseVal = psyche.base[key] || 0.5;
                 const currentVal = psyche.current[key] || 0.5;
-                
+
                 document.getElementById(`trait-${key}-base`).style.width = `${baseVal * 100}%`;
                 document.getElementById(`trait-${key}-current`).style.width = `${currentVal * 100}%`;
                 document.getElementById(`trait-${key}-value`).textContent = currentVal.toFixed(2);
             }
-            
+
             // Update drift
             document.getElementById('driftValue').textContent = psyche.drift.toFixed(3);
-            
+
             // Update stress
             const stress = psyche.stress || 0;
             document.getElementById('stressValue').textContent = `${stress.toFixed(0)}%`;
             document.getElementById('stressFill').style.width = `${stress}%`;
-            
+
             // Update defense alert
             const defenses = psyche.active_defenses || [];
             const alert = document.getElementById('defenseAlert');
@@ -664,38 +1115,229 @@
             }
         }
 
-        // Update saga stats
-        function updateSagaStats(stats) {
-            document.getElementById('rawCount').textContent = stats.raw_events || 0;
-            document.getElementById('summaryCount').textContent = stats.summaries || 0;
-            document.getElementById('indexCount').textContent = stats.archived_chapters || 0;
-        }
-
-        // Fetch saga nodes
-        async function fetchSaga() {
+        // Fetch complete memory tree
+        async function fetchMemoryTree() {
             try {
-                const res = await fetch('/saga');
+                const res = await fetch('/memory');
                 const data = await res.json();
-                renderSaga(data.nodes);
+
+                // Update Root section
+                updateRoot(data.root);
+
+                // Update Psyche section in accordion
+                updatePsycheAccordion(data.psyche);
+
+                // Update Agenda section
+                updateAgenda(data.agenda);
+
+                // Update Saga section
+                updateSaga(data.saga);
+
+                // Update mini stats
+                updateMiniStats(data);
+
             } catch (e) {
-                console.error('Failed to fetch saga:', e);
+                console.error('Failed to fetch memory tree:', e);
             }
         }
 
-        // Render saga nodes
-        function renderSaga(nodes) {
+        // Update Root section
+        function updateRoot(root) {
+            document.getElementById('rootName').textContent = root.name || '-';
+            document.getElementById('rootRace').textContent = root.race || '-';
+            document.getElementById('rootTone').textContent = root.tone || '-';
+            document.getElementById('rootLore').textContent = root.lore || 'No lore available.';
+
+            const phrasesList = document.getElementById('rootPhrases');
+            phrasesList.innerHTML = '';
+            if (root.catchphrases && root.catchphrases.length > 0) {
+                root.catchphrases.forEach(phrase => {
+                    const li = document.createElement('li');
+                    li.textContent = `"${phrase}"`;
+                    phrasesList.appendChild(li);
+                });
+            } else {
+                phrasesList.innerHTML = '<li style="color: var(--text-muted);">No catchphrases</li>';
+            }
+        }
+
+        // Update Psyche section in accordion
+        function updatePsycheAccordion(psyche) {
+            document.getElementById('psycheStress').textContent = `${(psyche.stress || 0).toFixed(0)}%`;
+            document.getElementById('psycheSanity').textContent = `${(psyche.sanity || 100).toFixed(0)}%`;
+            document.getElementById('psycheResilience').textContent = (psyche.resilience || 0.5).toFixed(2);
+
+            // Current personality traits
+            const traitsContainer = document.getElementById('psycheTraits');
+            traitsContainer.innerHTML = '';
+            if (psyche.current_personality) {
+                for (const [key, val] of Object.entries(psyche.current_personality)) {
+                    const chip = document.createElement('span');
+                    chip.className = 'trait-chip';
+                    chip.textContent = `${key}: ${val.toFixed(2)}`;
+                    traitsContainer.appendChild(chip);
+                }
+            }
+
+            // Active defenses
+            const defensesContainer = document.getElementById('psycheDefenses');
+            defensesContainer.innerHTML = '';
+            if (psyche.active_defenses && psyche.active_defenses.length > 0) {
+                psyche.active_defenses.forEach(defense => {
+                    const chip = document.createElement('span');
+                    chip.className = 'defense-chip';
+                    chip.textContent = defense.replace('_', ' ');
+                    defensesContainer.appendChild(chip);
+                });
+            } else {
+                defensesContainer.innerHTML = '<span style="color: var(--text-muted); font-size: 0.7rem;">None active</span>';
+            }
+
+            // Update drift mini stat
+            document.getElementById('driftMini').textContent = (psyche.drift || 0).toFixed(2);
+        }
+
+        // Update Agenda section
+        function updateAgenda(agenda) {
+            // Current goal
+            const goalEl = document.getElementById('agendaGoal');
+            // Also update the input placeholder if empty or not focused
+            const goalInput = document.getElementById('goalInput');
+
+            if (agenda.current_goal) {
+                goalEl.textContent = `🎯 ${agenda.current_goal}`;
+                goalEl.style.color = 'var(--accent-green)';
+                if (document.activeElement !== goalInput && !goalInput.value) {
+                    goalInput.value = agenda.current_goal;
+                }
+            } else {
+                goalEl.textContent = 'No current goal';
+                goalEl.style.color = 'var(--text-muted)';
+            }
+
+            // Task queue - now with completion status
+            const tasksList = document.getElementById('agendaTasks');
+            tasksList.innerHTML = '';
+            if (agenda.task_queue && agenda.task_queue.length > 0) {
+                agenda.task_queue.forEach((item, i) => {
+                    // Handle both old format (string) and new format (object)
+                    const taskText = typeof item === 'string' ? item : item.task;
+                    const isCompleted = typeof item === 'object' ? item.completed : false;
+
+                    const li = document.createElement('li');
+                    li.className = 'task-item' + (isCompleted ? ' completed' : '');
+                    li.innerHTML = `
+                        <div class="task-checkbox-wrapper">
+                            <input type="checkbox" class="task-checkbox" ${isCompleted ? 'checked' : ''} 
+                                   onclick="toggleTask(${i})" id="task-${i}">
+                            <label for="task-${i}" class="task-text ${isCompleted ? 'strikethrough' : ''}">${i + 1}. ${taskText}</label>
+                        </div>
+                        <button class="delete-task-btn" onclick="deleteTask(${i})" title="Remove Task">×</button>
+                    `;
+                    tasksList.appendChild(li);
+                });
+            } else {
+                tasksList.innerHTML = '<li style="color: var(--text-muted);">No tasks queued</li>';
+            }
+
+            // Aspirations
+            const aspirationsList = document.getElementById('agendaAspirations');
+            aspirationsList.innerHTML = '';
+            if (agenda.long_term_aspirations && agenda.long_term_aspirations.length > 0) {
+                agenda.long_term_aspirations.forEach(asp => {
+                    const li = document.createElement('li');
+                    li.textContent = asp;
+                    aspirationsList.appendChild(li);
+                });
+            } else {
+                aspirationsList.innerHTML = '<li style="color: var(--text-muted);">No aspirations set</li>';
+            }
+
+            // Update task count mini stat (only count incomplete tasks)
+            const incompleteCount = agenda.task_queue?.filter(item =>
+                typeof item === 'object' ? !item.completed : true
+            ).length || 0;
+            document.getElementById('taskCount').textContent = incompleteCount;
+        }
+
+        // --- Agenda Control Functions ---
+
+        async function setGoal() {
+            const input = document.getElementById('goalInput');
+            const current_goal = input.value.trim();
+            if (!current_goal) return;
+
+            try {
+                await fetch('/agenda', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ current_goal })
+                });
+                addLogEntry('thought', `Goal set: ${current_goal}`, '[AGENDA]');
+            } catch (e) {
+                console.error('Failed to set goal:', e);
+            }
+        }
+
+        async function addTask() {
+            const input = document.getElementById('taskInput');
+            const task = input.value.trim();
+            if (!task) return;
+
+            try {
+                await fetch('/agenda/task', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ task })
+                });
+                input.value = ''; // Clear input
+                addLogEntry('thought', `Task added: ${task}`, '[AGENDA]');
+            } catch (e) {
+                console.error('Failed to add task:', e);
+            }
+        }
+
+        async function toggleTask(index) {
+            try {
+                await fetch(`/agenda/task/${index}`, {
+                    method: 'PATCH'
+                });
+                addLogEntry('thought', `Task toggled`, '[AGENDA]');
+            } catch (e) {
+                console.error('Failed to toggle task:', e);
+            }
+        }
+
+        async function deleteTask(index) {
+            try {
+                await fetch(`/agenda/task/${index}`, {
+                    method: 'DELETE'
+                });
+                addLogEntry('thought', `Task removed`, '[AGENDA]');
+            } catch (e) {
+                console.error('Failed to delete task:', e);
+            }
+        }
+
+        // Update Saga section
+        function updateSaga(saga) {
             const container = document.getElementById('sagaContainer');
             container.innerHTML = '';
-            
-            nodes.forEach(node => {
+
+            if (!saga.nodes || saga.nodes.length === 0) {
+                container.innerHTML = '<div style="color: var(--text-muted); text-align: center; padding: 1rem;">No events yet</div>';
+                return;
+            }
+
+            saga.nodes.forEach(node => {
                 const div = document.createElement('div');
                 div.className = `saga-node ${node.type}`;
-                
+
                 if (node.type === 'raw') {
                     div.innerHTML = `
                         <div class="node-header">
                             <span class="node-type">Raw Event</span>
-                            <span class="node-meta">${node.timestamp?.split('T')[1]?.slice(0,5) || ''}</span>
+                            <span class="node-meta">${node.timestamp?.split('T')[1]?.slice(0, 5) || ''}</span>
                         </div>
                         <div class="node-content">${node.content}</div>
                     `;
@@ -716,9 +1358,20 @@
                         <div class="node-content">${node.title}</div>
                     `;
                 }
-                
+
                 container.appendChild(div);
             });
+
+            // Update saga badge
+            document.getElementById('sagaBadge').textContent = `${saga.stats?.total || 0} events`;
+
+            // Update event count mini stat
+            document.getElementById('eventCount').textContent = saga.stats?.total || 0;
+        }
+
+        // Update mini stats at top of accordion
+        function updateMiniStats(data) {
+            // Already updated by individual update functions
         }
 
         // Add log entry
@@ -739,27 +1392,27 @@
             const input = document.getElementById('chatInput');
             const message = input.value.trim();
             if (!message) return;
-            
+
             input.value = '';
             addLogEntry('user', message, '[USER]');
-            
+
             try {
                 const res = await fetch('/chat', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ message })
                 });
-                
+
                 const data = await res.json();
-                
+
                 // Show reflex first
                 addLogEntry('reflex', data.reflex, `[FAST REFLEX] ${data.latency_ms.system1.toFixed(0)}ms`);
-                
+
                 // Show thought after small delay
                 setTimeout(() => {
                     addLogEntry('thought', data.reflection, `[SLOW THOUGHT] ${data.latency_ms.system2.toFixed(0)}ms`);
                 }, 300);
-                
+
             } catch (e) {
                 addLogEntry('thought', 'Error: ' + e.message, '[ERROR]');
             }
@@ -797,4 +1450,5 @@
         }
     </script>
 </body>
+
 </html>

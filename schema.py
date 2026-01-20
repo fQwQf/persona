@@ -337,6 +337,88 @@ class IndexNode(BaseModel):
         return f"📖 {self.chapter_title}"
 
 
+class RootNode(BaseModel):
+    """
+    Static core identity of the agent (~500 tokens).
+    
+    Research Note: This is the IMMUTABLE foundation that never changes during
+    a session. Unlike Psyche (which fluctuates) and Saga (which grows/compresses),
+    the Root is fixed. This separation ensures:
+    1. Consistent identity across sessions
+    2. Easy character editing via external config files
+    3. Clear budget allocation for the context window
+    
+    Token Budget Target: ~500 tokens
+    - name + race: ~10 tokens
+    - lore: ~200 tokens (max)
+    - catchphrases: ~100 tokens
+    - speech_rules: ~100 tokens
+    """
+    name: str = Field(default="Agent", description="Character name")
+    race: str = Field(default="Human", description="Character race/species")
+    lore: str = Field(default="", description="Background story (max ~200 tokens)")
+    catchphrases: List[str] = Field(
+        default_factory=list, 
+        description="Signature phrases the character uses"
+    )
+    speech_rules: List[str] = Field(
+        default_factory=list, 
+        description="Rules for how the character speaks"
+    )
+    tone: str = Field(default="friendly", description="Overall communication style")
+    
+    model_config = ConfigDict(frozen=True)  # Enforce immutability
+    
+    def to_prompt_section(self) -> str:
+        """
+        Serialize for LLM prompt injection.
+        
+        Target: ~500 tokens
+        """
+        sections = []
+        
+        # Basic identity
+        sections.append(f"# Character: {self.name}")
+        if self.race != "Human":
+            sections.append(f"Race: {self.race}")
+        
+        # Lore (truncate if too long)
+        if self.lore:
+            lore_text = self.lore[:800]  # Roughly 200 tokens
+            if len(self.lore) > 800:
+                lore_text += "..."
+            sections.append(f"\n## Background\n{lore_text}")
+        
+        # Catchphrases (limit to 5 for token budget)
+        if self.catchphrases:
+            sections.append("\n## Signature Phrases")
+            for phrase in self.catchphrases[:5]:
+                sections.append(f'- "{phrase}"')
+        
+        # Speech rules (limit to 5)
+        if self.speech_rules:
+            sections.append("\n## Speech Rules")
+            for rule in self.speech_rules[:5]:
+                sections.append(f"- {rule}")
+        
+        # Tone
+        sections.append(f"\n## Tone: {self.tone.title()}")
+        
+        return "\n".join(sections)
+
+
+class TaskItem(BaseModel):
+    """
+    A task with completion status.
+    
+    Research Note: Having explicit completion status allows the agent to know
+    what has been accomplished vs what is still pending, providing better
+    context for decision-making.
+    """
+    task: str = Field(description="The task description")
+    completed: bool = Field(default=False, description="Whether the task is completed")
+
+
 class Agenda(BaseModel):
     """
     Agent's current goals and task queue.
@@ -349,9 +431,9 @@ class Agenda(BaseModel):
         default=None,
         description="The agent's current primary objective"
     )
-    task_queue: List[str] = Field(
+    task_queue: List[TaskItem] = Field(
         default_factory=list,
-        description="Ordered list of pending tasks"
+        description="Ordered list of tasks with completion status"
     )
     long_term_aspirations: List[str] = Field(
         default_factory=list,
@@ -359,12 +441,22 @@ class Agenda(BaseModel):
     )
     
     def push_task(self, task: str) -> None:
-        self.task_queue.append(task)
+        """Add a new task to the queue."""
+        self.task_queue.append(TaskItem(task=task, completed=False))
     
     def pop_task(self) -> Optional[str]:
-        if self.task_queue:
-            return self.task_queue.pop(0)
+        """Remove and return the first incomplete task."""
+        for i, item in enumerate(self.task_queue):
+            if not item.completed:
+                return self.task_queue.pop(i).task
         return None
+    
+    def toggle_task(self, index: int) -> bool:
+        """Toggle completion status of a task. Returns new status."""
+        if 0 <= index < len(self.task_queue):
+            self.task_queue[index].completed = not self.task_queue[index].completed
+            return self.task_queue[index].completed
+        return False
     
     def to_prompt_section(self) -> str:
         lines = []
@@ -372,23 +464,27 @@ class Agenda(BaseModel):
             lines.append(f"🎯 Current Goal: {self.current_goal}")
         if self.task_queue:
             lines.append("📋 Task Queue:")
-            for i, task in enumerate(self.task_queue[:5], 1):  # Limit to 5
-                lines.append(f"  {i}. {task}")
+            for i, item in enumerate(self.task_queue[:5], 1):  # Limit to 5
+                status = "[x]" if item.completed else "[ ]"
+                lines.append(f"  {i}. {status} {item.task}")
         return "\n".join(lines)
 
 
 class MemoryTree(BaseModel):
     """
-    The complete Ego-Tree: Psychology + Memory + Agenda.
+    The complete Ego-Tree: Root + Psychology + Memory + Agenda.
     
     Research Note: This is the context-resident representation of the agent's
-    entire cognitive state. The to_prompt_context() method serializes this
-    into an LLM-optimized format that prioritizes:
-    1. CurrentState (elastic psychology) - most relevant for response generation
-    2. Recent RawEventNodes - immediate narrative context
-    3. Compressed SummaryNodes - historical continuity without token bloat
-    4. Active DefenseMechanisms - shapes response style under stress
+    entire cognitive state. Token budget allocation (target: 2k-3k tokens):
+    
+    - Root (~500 tokens): Static identity
+    - Psyche (~300 tokens): Dynamic psychological state
+    - Saga (~1500 tokens): Episodic memory (elastic via Accordion)
+    - Agenda (~500 tokens): Current goals and tasks
+    
+    The to_prompt_context() method serializes this into an LLM-optimized format.
     """
+    root: RootNode = Field(default_factory=RootNode)
     psyche: PsycheNode = Field(default_factory=PsycheNode)
     saga: List[SagaNode] = Field(
         default_factory=list,
@@ -396,7 +492,7 @@ class MemoryTree(BaseModel):
     )
     agenda: Agenda = Field(default_factory=Agenda)
     
-    # Metadata
+    # Metadata (legacy compatibility)
     agent_name: str = Field(default="Agent")
     session_start: datetime = Field(default_factory=datetime.now)
     
@@ -409,70 +505,71 @@ class MemoryTree(BaseModel):
         """Get all summary nodes."""
         return [node for node in self.saga if isinstance(node, SummaryNode)]
     
-    def to_prompt_context(self, max_tokens: int = 2000) -> str:
+    def to_prompt_context(self, max_tokens: int = 3000) -> str:
         """
         Serialize the tree for LLM prompt injection.
         
-        Research Note: This method implements the key insight that WHAT goes
-        into the context window matters more than HOW MUCH. We prioritize:
-        1. Current psychological state (determines response tone)
-        2. Active defense mechanisms (shapes coping behavior)
-        3. Recent events (immediate context)
-        4. Summaries (compressed history)
-        5. Base personality (stable reference, lower priority)
+        Token Budget (target: 2k-3k tokens):
+        1. Root (~500 tokens): Static identity
+        2. Psyche (~300 tokens): Current psychological state
+        3. Saga (~1500 tokens): Recent events + summaries
+        4. Agenda (~500 tokens): Goals and tasks
         
-        This ordering ensures the LLM "feels" the agent's current emotional
-        state first, before considering historical context.
+        This ordering ensures the LLM knows WHO it is before HOW it feels.
         """
         sections = []
         
-        # === Section 1: Current Psychological State (PRIORITY) ===
+        # === Section 1: Core Identity (Root, ~500 tokens) ===
+        root_section = self.root.to_prompt_section()
+        sections.append(root_section)
+        
+        # === Section 2: Current Psychological State (~300 tokens) ===
         current = self.psyche.current
         big_five = current.current_big_five.to_dict()
         
-        sections.append("## Current Mental State")
+        sections.append("\n## Current Mental State")
         sections.append(f"Stress: {current.stress_meter:.0f}/100 | Sanity: {current.sanity:.0f}/100")
         sections.append(
             f"Personality Now: O={big_five['O']:.2f} C={big_five['C']:.2f} "
             f"E={big_five['E']:.2f} A={big_five['A']:.2f} N={big_five['N']:.2f}"
         )
         
-        # === Section 2: Active Defense Mechanisms ===
+        # Active Defense Mechanisms
         active_defenses = self.psyche.get_active_defenses()
         if active_defenses:
             sections.append("\n## Active Coping Mechanisms")
             sections.append(", ".join(d.value.replace("_", " ").title() for d in active_defenses))
         
-        # === Section 3: Agenda (if present) ===
+        # Personality drift
+        base_big_five = self.psyche.base.base_big_five.to_dict()
+        drift = self.psyche.get_personality_drift()
+        sections.append(f"\nPersonality Drift: {drift:.3f} | Resilience: {self.psyche.base.resilience:.2f}")
+        
+        # === Section 3: Agenda (~500 tokens) ===
         agenda_section = self.agenda.to_prompt_section()
         if agenda_section:
             sections.append(f"\n{agenda_section}")
         
-        # === Section 4: Recent Events (Full Fidelity) ===
-        recent_events = self.get_recent_events(count=10)
+        # === Section 4: Recent Events (Fresh stage, ~800 tokens) ===
+        recent_events = self.get_recent_events(count=20)  # Increased from 10 to 20
         if recent_events:
             sections.append("\n## Recent Events")
             for event in recent_events:
                 sections.append(event.to_prompt_line())
         
-        # === Section 5: Historical Summaries (Compressed) ===
+        # === Section 5: Historical Summaries (Warm stage, ~500 tokens) ===
         summaries = self.get_summaries()
         if summaries:
             sections.append("\n## Earlier Today")
-            for summary in summaries[-3:]:  # Limit to 3 most recent summaries
+            for summary in summaries[-5:]:  # Increased from 3 to 5
                 sections.append(summary.to_prompt_line())
         
-        # === Section 6: Base Personality (Reference) ===
-        base_big_five = self.psyche.base.base_big_five.to_dict()
-        drift = self.psyche.get_personality_drift()
-        sections.append("\n## Core Identity")
-        sections.append(f"Name: {self.agent_name}")
-        sections.append(
-            f"Base Personality: O={base_big_five['O']:.2f} C={base_big_five['C']:.2f} "
-            f"E={base_big_five['E']:.2f} A={base_big_five['A']:.2f} N={base_big_five['N']:.2f}"
-        )
-        sections.append(f"Current Drift from Base: {drift:.3f}")
-        sections.append(f"Resilience: {self.psyche.base.resilience:.2f}")
+        # === Section 6: Archived Chapters (Cold stage pointers) ===
+        indices = [node for node in self.saga if isinstance(node, IndexNode)]
+        if indices:
+            sections.append("\n## Session History")
+            for idx in indices[-3:]:  # Last 3 chapters only
+                sections.append(idx.to_prompt_line())
         
         return "\n".join(sections)
 
@@ -526,9 +623,11 @@ def create_default_psyche(
 def create_memory_tree(
     agent_name: str,
     psyche: Optional[PsycheNode] = None,
+    root: Optional[RootNode] = None,
 ) -> MemoryTree:
     """Create a new MemoryTree for an agent."""
     return MemoryTree(
+        root=root or RootNode(name=agent_name),
         agent_name=agent_name,
         psyche=psyche or create_default_psyche(),
     )

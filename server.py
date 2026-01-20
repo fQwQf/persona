@@ -29,12 +29,15 @@ from schema import (
     RawEventNode,
     SummaryNode,
     IndexNode,
+    RootNode,
     EmotionalValence,
 )
 from tree_manager import TreeManager, create_manager_for_character
-from mem_listener import MemListener
+from mem_listener import MemListener, TransformersMemLLM, MAX_RAW_NODES, MAX_SUMMARY_NODES
 from psych_engine import PsychEngine
-from ego_core import EgoCore, MockAsyncLLM, create_ego_core
+from ego_core import EgoCore, MockAsyncLLM, create_adaptive_ego_core_from_config
+from model_config import DualModelConfig
+from character_config import CharacterConfig, load_character, create_default_character
 
 
 # =============================================================================
@@ -59,34 +62,104 @@ async def lifespan(app: FastAPI):
     """Initialize the agent on startup."""
     global tree_manager, mem_listener, ego_core
     
-    # Create agent with interesting personality
+    import os
+    from pathlib import Path
+    
+    use_modelscope = os.getenv("USE_MODELSCOPE", "false").lower() == "true"
+    use_real_llm = os.getenv("USE_REAL_LLM", "true").lower() == "true"
+    character_name = os.getenv("CHARACTER", "nyx_shadowmoon")
+    
+    if use_modelscope:
+        print("🌐 Using ModelScope for model downloads")
+    
+    # Load character configuration from YAML
+    try:
+        char_config = load_character(character_name)
+        print(f"📜 Loaded character config: {char_config.name}")
+    except FileNotFoundError:
+        print(f"⚠️ Character '{character_name}' not found, using defaults")
+        char_config = create_default_character("NyxShadowMoon")
+    
+    # Create tree manager with character personality
     tree_manager = create_manager_for_character(
-        name="NyxShadowMoon",
-        openness=0.7,
-        conscientiousness=0.4,
-        extraversion=0.8,
-        agreeableness=0.6,
-        neuroticism=0.5,
-        resilience=0.6,
+        name=char_config.name,
+        openness=char_config.openness,
+        conscientiousness=char_config.conscientiousness,
+        extraversion=char_config.extraversion,
+        agreeableness=char_config.agreeableness,
+        neuroticism=char_config.neuroticism,
+        resilience=char_config.resilience,
     )
     
-    # Initialize memory listener
+    # Set Root node from character config
+    tree_manager.tree.root = RootNode(
+        name=char_config.name,
+        race=char_config.race,
+        lore=char_config.lore,
+        catchphrases=char_config.catchphrases,
+        speech_rules=char_config.speech_rules,
+        tone=char_config.tone,
+    )
+    tree_manager.tree.agent_name = char_config.name  # Legacy compatibility
+    
+    # Set Agenda from character config (can be updated at runtime via API)
+    if char_config.initial_goal:
+        tree_manager.tree.agenda.current_goal = char_config.initial_goal
+    if char_config.initial_tasks:
+        for task in char_config.initial_tasks:
+            tree_manager.tree.agenda.push_task(task)
+    if char_config.long_term_aspirations:
+        tree_manager.tree.agenda.long_term_aspirations = list(char_config.long_term_aspirations)
+    
+    # Initialize LLM for memory operations
+    if use_real_llm:
+        mem_llm = TransformersMemLLM(
+            model_name="Qwen/Qwen3-0.6B",
+            use_modelscope=use_modelscope,
+        )
+        print("🧠 Using real LLM for memory operations")
+    else:
+        mem_llm = None  # Use MockLLM
+        print("🧪 Using mock LLM for memory operations")
+    
+    # Initialize ChromaDB cold storage for long-term memory
+    try:
+        from vector_storage import ChromaColdStorage
+        cold_storage = ChromaColdStorage(persist_directory="./chroma_db")
+        print("💾 Using ChromaDB for long-term memory storage")
+    except ImportError:
+        from mem_listener import MockColdStorage
+        cold_storage = MockColdStorage()
+        print("⚠️ ChromaDB not available, using mock cold storage")
+    
+    # Initialize memory listener with token budget thresholds
     mem_listener = MemListener(
         tree_manager,
-        max_raw_nodes=10,
-        max_summary_nodes=5,
+        llm=mem_llm,
+        cold_storage=cold_storage,
+        max_raw_nodes=MAX_RAW_NODES,      # 20 events
+        max_summary_nodes=MAX_SUMMARY_NODES,  # 10 summaries
         auto_classify=True,
     )
     
-    # Initialize ego core (use mock LLM for demo)
-    import os
-    use_modelscope = os.getenv("USE_MODELSCOPE", "false").lower() == "true"
-    if use_modelscope:
-        print("🌐 Using ModelScope for model downloads")
-        
-    ego_core = create_ego_core(tree_manager, use_ollama=False, use_modelscope=use_modelscope)
+    # Load model config for ego core
+    config_path = Path("config_4060.json")
+    if config_path.exists():
+        config = DualModelConfig.from_json(str(config_path))
+        print(f"📦 Loaded model config from {config_path}")
+    else:
+        config = DualModelConfig.default()
+        print("📦 Using default model config")
     
-    print("🧠 Ego-Tree agent initialized: NyxShadowMoon")
+    # Initialize ego core
+    ego_core = create_adaptive_ego_core_from_config(tree_manager, config, use_modelscope=use_modelscope)
+    
+    # Warmup models
+    print("🔥 Warming up models (compiling CUDA kernels)...")
+    await ego_core.generate_response_sync("What is your name?")
+    print("✅ Warmup complete")
+    
+    print(f"🧠 Ego-Tree agent initialized: {char_config.name}")
     
     yield
     
@@ -176,31 +249,34 @@ async def chat(request: ChatRequest):
     # Generate response
     response = await ego_core.generate_response_sync(request.message)
     
-    # Add event to memory
+    # Add event to memory - user messages are classified for psychological impact
     mem_listener.process_event(
         content=f"User: {request.message}",
         importance_score=0.6,
         tags=["chat", "user_message"],
-        skip_classification=True,
+        skip_classification=False,  # Classify user messages for personality impact
     )
     mem_listener.process_event(
-        content=f"Agent: {response.stitched_response()}",
+        content=f"Agent: {response.full_response()}",
         importance_score=0.5,
         tags=["chat", "agent_response"],
-        skip_classification=True,
+        skip_classification=True,  # Don't classify our own output
     )
     
     # Broadcast update to WebSocket clients
     await broadcast_state_update()
     
+    # AdaptiveStreamResponse uses different attribute names
+    # bridge = System 1 filler (or None for DIRECT route)
+    # response.response = System 2 full answer
     return ChatResponse(
-        reflex=response.reflex,
-        reflection=response.reflection,
-        full_response=response.stitched_response(),
+        reflex=response.bridge or "",  # May be None for DIRECT path
+        reflection=response.response,
+        full_response=response.full_response(),
         defense_used=response.defense_used,
         latency_ms={
-            "system1": response.system1_latency_ms,
-            "system2": response.system2_latency_ms,
+            "system1": response.bridge_latency_ms,
+            "system2": response.brain_latency_ms,
         },
     )
 
@@ -315,6 +391,126 @@ async def tick_recovery():
     return {"status": "recovery applied"}
 
 
+# =============================================================================
+# AGENDA MANAGEMENT (Manual Control for Streamer)
+# =============================================================================
+
+class AgendaUpdateRequest(BaseModel):
+    """Request to update the agenda."""
+    current_goal: Optional[str] = None
+    long_term_aspirations: Optional[List[str]] = None
+
+
+class TaskRequest(BaseModel):
+    """Request to add a task."""
+    task: str
+
+
+@app.get("/agenda")
+async def get_agenda():
+    """
+    Get the current agenda (what the agent is doing).
+    
+    Agenda is for MANUAL control by the streamer, not auto-updated by chat.
+    """
+    if not tree_manager:
+        raise HTTPException(status_code=500, detail="Agent not initialized")
+    
+    agenda = tree_manager.tree.agenda
+    return {
+        "current_goal": agenda.current_goal,
+        "task_queue": [{"task": item.task, "completed": item.completed} for item in agenda.task_queue],
+        "long_term_aspirations": agenda.long_term_aspirations,
+    }
+
+
+@app.post("/agenda")
+async def update_agenda(request: AgendaUpdateRequest):
+    """
+    Update the agenda (set goal, aspirations).
+    
+    This is for MANUAL control by the streamer.
+    """
+    if not tree_manager:
+        raise HTTPException(status_code=500, detail="Agent not initialized")
+    
+    agenda = tree_manager.tree.agenda
+    
+    if request.current_goal is not None:
+        agenda.current_goal = request.current_goal
+    if request.long_term_aspirations is not None:
+        agenda.long_term_aspirations = list(request.long_term_aspirations)
+    
+    await broadcast_state_update()
+    
+    return {
+        "status": "agenda updated",
+        "current_goal": agenda.current_goal,
+        "task_queue": [{"task": item.task, "completed": item.completed} for item in agenda.task_queue],
+    }
+
+
+@app.post("/agenda/task")
+async def add_task(request: TaskRequest):
+    """Add a task to the queue."""
+    if not tree_manager:
+        raise HTTPException(status_code=500, detail="Agent not initialized")
+    
+    tree_manager.tree.agenda.push_task(request.task)
+    
+    await broadcast_state_update()
+    
+    return {
+        "status": "task added",
+        "task_queue": [{"task": item.task, "completed": item.completed} for item in tree_manager.tree.agenda.task_queue],
+    }
+
+
+@app.patch("/agenda/task/{index}")
+async def toggle_task(index: int):
+    """Toggle the completion status of a task by index."""
+    if not tree_manager:
+        raise HTTPException(status_code=500, detail="Agent not initialized")
+    
+    agenda = tree_manager.tree.agenda
+    
+    if index < 0 or index >= len(agenda.task_queue):
+        raise HTTPException(status_code=400, detail="Invalid task index")
+    
+    new_status = agenda.toggle_task(index)
+    
+    await broadcast_state_update()
+    
+    return {
+        "status": "task toggled",
+        "index": index,
+        "completed": new_status,
+        "task_queue": [{"task": item.task, "completed": item.completed} for item in agenda.task_queue],
+    }
+
+
+@app.delete("/agenda/task/{index}")
+async def delete_task(index: int):
+    """Remove a task by index."""
+    if not tree_manager:
+        raise HTTPException(status_code=500, detail="Agent not initialized")
+    
+    agenda = tree_manager.tree.agenda
+    
+    if index < 0 or index >= len(agenda.task_queue):
+        raise HTTPException(status_code=400, detail="Invalid task index")
+    
+    removed = agenda.task_queue.pop(index)
+    
+    await broadcast_state_update()
+    
+    return {
+        "status": "task removed",
+        "removed_task": {"task": removed.task, "completed": removed.completed},
+        "task_queue": [{"task": item.task, "completed": item.completed} for item in agenda.task_queue],
+    }
+
+
 @app.get("/saga")
 async def get_saga():
     """Get the saga nodes for Accordion visualization."""
@@ -348,6 +544,101 @@ async def get_saga():
             })
     
     return {"nodes": nodes, "stats": mem_listener.get_stats() if mem_listener else {}}
+
+
+@app.get("/memory")
+async def get_memory_tree():
+    """
+    Get the complete memory tree for Accordion visualization.
+    
+    Returns all four branches:
+    - Root (Core Identity): Static character info
+    - Psyche (PersonaForge): Psychological state
+    - Agenda (Live Context): Current goals and tasks
+    - Saga (Episodic History): Events and summaries
+    """
+    if not tree_manager:
+        raise HTTPException(status_code=500, detail="Agent not initialized")
+    
+    tree = tree_manager.tree
+    psyche = tree.psyche
+    
+    # Root (Core Identity)
+    root_data = {
+        "name": tree.root.name,
+        "race": tree.root.race,
+        "lore": tree.root.lore[:200] + "..." if len(tree.root.lore) > 200 else tree.root.lore,
+        "catchphrases": tree.root.catchphrases[:5],
+        "speech_rules": tree.root.speech_rules[:5],
+        "tone": tree.root.tone,
+    }
+    
+    # Psyche State (PersonaForge)
+    psyche_data = {
+        "base_personality": psyche.base.base_big_five.to_dict(),
+        "current_personality": psyche.current.current_big_five.to_dict(),
+        "resilience": psyche.base.resilience,
+        "stress": psyche.current.stress_meter,
+        "sanity": psyche.current.sanity,
+        "drift": psyche.get_personality_drift(),
+        "active_defenses": [d.value for d in psyche.get_active_defenses()],
+    }
+    
+    # Agenda (Live Context)
+    agenda_data = {
+        "current_goal": tree.agenda.current_goal,
+        "task_queue": [{"task": item.task, "completed": item.completed} for item in tree.agenda.task_queue[:10]],
+        "long_term_aspirations": tree.agenda.long_term_aspirations[:5],
+    }
+    
+    # Saga nodes (Episodic History)
+    saga_nodes = []
+    for node in tree.saga:
+        if isinstance(node, RawEventNode):
+            saga_nodes.append({
+                "type": "raw",
+                "id": node.id,
+                "content": node.content[:100] + "..." if len(node.content) > 100 else node.content,
+                "timestamp": node.timestamp.isoformat(),
+                "valence": node.emotional_valence.value,
+                "importance": node.importance_score,
+            })
+        elif isinstance(node, SummaryNode):
+            saga_nodes.append({
+                "type": "summary",
+                "id": node.id,
+                "content": node.summary_text[:100] + "..." if len(node.summary_text) > 100 else node.summary_text,
+                "event_count": node.event_count,
+                "time_range": f"{node.time_range_start.strftime('%H:%M')} - {node.time_range_end.strftime('%H:%M')}",
+                "importance": node.importance_score,
+            })
+        elif isinstance(node, IndexNode):
+            saga_nodes.append({
+                "type": "index",
+                "id": node.id,
+                "title": node.chapter_title,
+                "event_count": node.event_count,
+            })
+    
+    # Saga stats
+    raw_count = sum(1 for n in tree.saga if isinstance(n, RawEventNode))
+    summary_count = sum(1 for n in tree.saga if isinstance(n, SummaryNode))
+    index_count = sum(1 for n in tree.saga if isinstance(n, IndexNode))
+    
+    return {
+        "root": root_data,
+        "psyche": psyche_data,
+        "agenda": agenda_data,
+        "saga": {
+            "nodes": saga_nodes,
+            "stats": {
+                "raw_events": raw_count,
+                "summaries": summary_count,
+                "archived_chapters": index_count,
+                "total": len(tree.saga),
+            }
+        }
+    }
 
 
 # =============================================================================

@@ -220,27 +220,54 @@ class TestAccordionFolding:
         raw_count = len(listener._get_raw_events())
         summary_count = len(listener._get_summaries())
         
-        # After folding 5 into 1 summary, we should have 1 raw + 1 summary
-        assert raw_count == 1
+        # NEW BEHAVIOR: Fold only HALF of events (3 out of 6), keep the other 3
+        # So we should have 3 raw events + 1 summary
+        assert raw_count == 3
         assert summary_count == 1
+    
+    def test_fold_only_half_of_events(self):
+        """Test that only half of events are folded, not all."""
+        manager = create_manager_for_character("TestBot")
+        listener = MemListener(
+            manager,
+            max_raw_nodes=10,  # Higher threshold to test half behavior
+            auto_classify=False,
+        )
+        
+        # Add 12 events (exceeds 10 threshold)
+        for i in range(12):
+            listener.process_event(f"Event {i}")
+        
+        raw_count = len(listener._get_raw_events())
+        summary_count = len(listener._get_summaries())
+        
+        # Should fold half (6) into summary, keep 6 raw
+        assert raw_count == 6
+        assert summary_count == 1
+        
+        # Verify the NEWER events are kept raw (Event 6-11)
+        raw_events = listener._get_raw_events()
+        for i, event in enumerate(raw_events):
+            expected_idx = 6 + i
+            assert f"Event {expected_idx}" in event.content
     
     def test_fold_preserves_chronological_order(self):
         manager = create_manager_for_character("TestBot")
         listener = MemListener(
             manager,
-            max_raw_nodes=3,
+            max_raw_nodes=4,  # Adjusted for half-folding
             auto_classify=False,
         )
         
-        # Add 4 events (will trigger fold of first 3)
-        for i in range(4):
+        # Add 6 events (exceeds 4 threshold, will fold half = 3)
+        for i in range(6):
             listener.process_event(f"Event {i}")
         
         saga = manager.tree.saga
         
         # First item should be a summary (folded from events 0-2)
         assert isinstance(saga[0], SummaryNode)
-        # Second item should be raw (event 3)
+        # Remaining items should be raw (events 3-5)
         assert isinstance(saga[1], RawEventNode)
         assert "Event 3" in saga[1].content
     
@@ -248,16 +275,16 @@ class TestAccordionFolding:
         manager = create_manager_for_character("TestBot")
         listener = MemListener(
             manager,
-            max_raw_nodes=5,
+            max_raw_nodes=6,
             auto_classify=False,
         )
         
-        # Add exactly threshold + 1 events
-        for i in range(6):
+        # Add 8 events (exceeds 6, will fold half = 4)
+        for i in range(8):
             listener.process_event(f"Event {i}")
         
-        # Total saga items should be 2 (1 summary + 1 raw)
-        assert len(manager.tree.saga) == 2
+        # Should have 4 raw + 1 summary = 5 items
+        assert len(manager.tree.saga) == 5
         
         # No events should be lost
         assert listener._fold_count == 1

@@ -58,12 +58,47 @@ class MockLLM:
     
     def generate(self, prompt: str) -> str:
         """Return mock responses based on prompt content."""
-        if "summarize" in prompt.lower() or "summary" in prompt.lower():
-            return "The agent experienced a series of events with varying emotional tones."
-        elif "classify" in prompt.lower() or "impact" in prompt.lower():
+        prompt_lower = prompt.lower()
+        
+        if "summarize" in prompt_lower or "summary" in prompt_lower:
+            # Extract event count and time info if available
+            return "The agent experienced a series of interactions including chat conversations and emotional events during this period."
+        
+        elif "classify" in prompt_lower or "impact" in prompt_lower:
+            # Detect sentiment from event content to return appropriate classification
+            # Keywords for negative events
+            negative_major = ["game over", "lost", "died", "fail", "troll", "suck", "hate"]
+            negative_minor = ["error", "mistake", "oops", "sorry"]
+            # Keywords for positive events
+            positive_major = ["donated", "donation", "$", "love", "amazing", "incredible", "won"]
+            positive_minor = ["thanks", "good", "nice", "cool", "praise", "loving"]
+            
+            # Check for negative major events
+            for keyword in negative_major:
+                if keyword in prompt_lower:
+                    return '{"impact_level": "MAJOR_SETBACK", "valence": "NEGATIVE", "primary_trait_affected": "neuroticism", "triggers_defense": true}'
+            
+            # Check for negative minor events
+            for keyword in negative_minor:
+                if keyword in prompt_lower:
+                    return '{"impact_level": "MINOR_SETBACK", "valence": "NEGATIVE", "primary_trait_affected": "neuroticism", "triggers_defense": false}'
+            
+            # Check for positive major events
+            for keyword in positive_major:
+                if keyword in prompt_lower:
+                    return '{"impact_level": "MAJOR_BOOST", "valence": "POSITIVE", "primary_trait_affected": "extraversion", "triggers_defense": false}'
+            
+            # Check for positive minor events
+            for keyword in positive_minor:
+                if keyword in prompt_lower:
+                    return '{"impact_level": "MINOR_BOOST", "valence": "POSITIVE", "primary_trait_affected": "extraversion", "triggers_defense": false}'
+            
+            # Default to neutral
             return '{"impact_level": "NEUTRAL", "valence": "NEUTRAL", "primary_trait_affected": "neuroticism", "triggers_defense": false}'
-        elif "chapter" in prompt.lower() or "title" in prompt.lower():
+        
+        elif "chapter" in prompt_lower or "title" in prompt_lower:
             return "Chapter X: A Time of Change"
+        
         return "Mock response"
 
 
@@ -99,14 +134,106 @@ class MockColdStorage:
         return entry["text"] if entry else None
 
 
+class TransformersMemLLM:
+    """
+    Real LLM for memory operations using Transformers.
+    
+    Research Note: Uses the 0.6B reflex model for classification/summarization.
+    This is lightweight enough for real-time processing while still providing
+    intelligent responses.
+    """
+    
+    def __init__(
+        self,
+        model_name: str = "Qwen/Qwen3-0.6B",
+        use_modelscope: bool = False,
+    ):
+        self.model_name = model_name
+        self.use_modelscope = use_modelscope
+        self._model = None
+        self._tokenizer = None
+    
+    def _ensure_loaded(self):
+        """Lazy load model and tokenizer."""
+        if self._model is not None:
+            return
+        
+        try:
+            from unsloth import FastLanguageModel
+            from model_utils import get_model_path
+        except ImportError:
+            raise ImportError("Install unsloth: pip install unsloth")
+        
+        print(f"Loading MemListener LLM: {self.model_name}")
+        
+        model_path = get_model_path(self.model_name, self.use_modelscope)
+        
+        model, tokenizer = FastLanguageModel.from_pretrained(
+            model_name=model_path,
+            max_seq_length=2048,
+            dtype=None,
+            load_in_4bit=True,
+            local_files_only=True,
+        )
+        
+        FastLanguageModel.for_inference(model)
+        
+        self._model = model
+        self._tokenizer = tokenizer
+    
+    def generate(self, prompt: str, max_tokens: int = 200) -> str:
+        """Generate a response from the LLM."""
+        self._ensure_loaded()
+        
+        # Use chat template for Qwen3
+        messages = [{"role": "user", "content": prompt}]
+        inputs = self._tokenizer.apply_chat_template(
+            messages,
+            tokenize=True,
+            add_generation_prompt=True,
+            return_tensors="pt",
+            enable_thinking=False,
+        ).to(self._model.device)
+        
+        outputs = self._model.generate(
+            input_ids=inputs,
+            max_new_tokens=max_tokens,
+            do_sample=False,
+            use_cache=True,
+        )
+        
+        response = self._tokenizer.decode(
+            outputs[0][inputs.shape[1]:],
+            skip_special_tokens=True
+        ).strip()
+        
+        return response
+
+
 # =============================================================================
 # MEMORY LISTENER
 # =============================================================================
 
+# =============================================================================
+# TOKEN BUDGET CONSTANTS
+# =============================================================================
+
 # Research Note: These thresholds are tunable hyperparameters.
 # They control when the Accordion contracts.
-MAX_RAW_NODES = 10      # Fold when raw events exceed this
-MAX_SUMMARY_NODES = 5   # Archive when summaries exceed this
+# Target tree size: 2k-3k tokens (steady state)
+
+# Lifecycle thresholds
+MAX_RAW_NODES = 20       # Fresh stage: fold when exceeds this
+MAX_SUMMARY_NODES = 10   # Warm stage: archive when exceeds this
+
+# Token budget allocation
+TOKEN_BUDGET = {
+    "root": 500,      # Core identity (static)
+    "psych": 300,     # Current state (dynamic)
+    "agenda": 500,    # Live context
+    "saga": 1500,     # Episodic history (elastic)
+}
+MAX_TREE_TOKENS = 3000
 
 
 class MemListener:
@@ -282,11 +409,12 @@ class MemListener:
         
         Research Note: This is the "contraction" phase of the Accordion.
         When raw events exceed the threshold, we:
-        1. Select the oldest events for folding
+        1. Select the OLDER HALF of events for folding (not all)
         2. Call LLM to generate a narrative summary
         3. ATOMIC: Delete raw events, add summary node
         
         The atomic operation is crucial - we never lose events.
+        Folding only half preserves recent context while managing memory.
         
         Returns:
             The created SummaryNode, or None if no folding needed
@@ -297,8 +425,11 @@ class MemListener:
         if len(raw_events) <= self.max_raw_nodes:
             return None
         
-        # Select oldest events to fold
-        events_to_fold = raw_events[:self.max_raw_nodes]
+        # Select older HALF of events to fold (not all)
+        # This preserves more recent context
+        num_to_fold = max(len(raw_events) // 2, 3)  # At least 3 events per fold
+        num_to_fold = min(num_to_fold, len(raw_events) - 1)  # Keep at least 1 event
+        events_to_fold = raw_events[:num_to_fold]
         
         # Generate summary via LLM
         summary_text = self._generate_summary(events_to_fold)

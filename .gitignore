@@ -19,6 +19,7 @@ wheels/
 *.egg-info/
 .installed.cfg
 *.egg
+unsloth_compiled_cache/
 
 # Virtual environments
 venv/
@@ -67,3 +68,6 @@ Thumbs.db
 # Agent artifacts
 .agent/
 .gemini/
+
+# DBs
+chroma_db/

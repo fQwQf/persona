@@ -9,7 +9,7 @@
     },
     "speaker": {
         "model_name": "Qwen/Qwen3-4B",
-        "max_tokens": 1000
+        "max_tokens": 150
     },
     "retriever_lora_path": null,
     "speaker_lora_path": null,

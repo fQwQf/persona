@@ -137,6 +137,9 @@ SYNTHESIS_PROMPT = """Generate a complete response incorporating psychological s
 **Retrieved Supporting Evidence**:
 {retrieved_memories}
 
+**Current Agenda**:
+{agenda_context}
+
 **Recent Context**:
 {recent_events}
 
@@ -149,6 +152,7 @@ Generate the character's full response. This should:
 2. Incorporate the defense mechanism if active
 3. Reference retrieved evidence if available
 4. Match the character's personality and current mood
+5. Consider the current goal and tasks when relevant
 
 The response should feel like a continuation of the reflex, not a separate thought.
 
@@ -165,6 +169,9 @@ NORMAL_RESPONSE_PROMPT = """Generate a response without active defense mechanism
 - Mood: {mood}
 - Personality: O={O:.2f} C={C:.2f} E={E:.2f} A={A:.2f} N={N:.2f}
 
+**Current Agenda**:
+{agenda_context}
+
 **Recent Context**:
 {recent_events}
 
@@ -176,6 +183,7 @@ Generate the character's response. This should:
 1. Flow naturally from the reflex response
 2. Match the character's personality and current mood
 3. Be conversational and in character
+4. Consider the current goal and tasks when relevant
 
 **Output**: The response only, in character."""
 
@@ -265,6 +273,7 @@ def format_synthesis_prompt(
     recent_events: str,
     user_message: str,
     reflex_response: str,
+    agenda_context: str = "No current agenda.",
 ) -> str:
     """Format the System 2 synthesis prompt."""
     if defense_mechanism:
@@ -280,6 +289,7 @@ def format_synthesis_prompt(
             defense_mechanism=defense_mechanism,
             intent=intent or "cope with the situation",
             retrieved_memories=retrieved_memories or "No specific memories retrieved.",
+            agenda_context=agenda_context,
             recent_events=recent_events,
             user_message=user_message,
             reflex_response=reflex_response,
@@ -294,6 +304,7 @@ def format_synthesis_prompt(
             E=big_five.get("E", 0.5),
             A=big_five.get("A", 0.5),
             N=big_five.get("N", 0.5),
+            agenda_context=agenda_context,
             recent_events=recent_events,
             user_message=user_message,
             reflex_response=reflex_response,

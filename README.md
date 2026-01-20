@@ -26,6 +26,12 @@ Dynamic memory that **expands** for recent events and **contracts** for old ones
 
 This separation allows upgrading the Speaker model without affecting retrieval.
 
+### 5. 📋 The Agenda System
+**Goal-Directed Behavior** that persists across context windows:
+- `Current Goal`: The active objective driving immediate actions
+- `Task Queue`: Multi-step planning with completion tracking
+- `Aspirations`: Long-term background motivations
+
 ## Quick Start
 
 ```bash
@@ -112,12 +118,12 @@ python training/train.py \
           │                               │
     ┌─────┴─────┐               ┌─────────┴─────────┐
     ▼           ▼               ▼                   ▼
-┌───────┐ ┌─────────┐    ┌───────────┐       ┌───────────┐
-│Psyche │ │Accordion│    │ Retriever │       │  Speaker  │
-│Engine │ │Compress │    │  (7B LLM) │       │(7B-72B)   │
-└───────┘ └─────────┘    └─────┬─────┘       └─────┬─────┘
-    │           │              │                   │
-    └─────┬─────┘              ▼                   ▼
+┌───────┐ ┌─────────┐ ┌─────────┐    ┌───────────┐       ┌───────────┐
+│Psyche │ │Accordion│ │ Agenda  │    │ Retriever │       │  Speaker  │
+│Engine │ │Compress │ │ Manager │    │  (7B LLM) │       │(7B-72B)   │
+└───────┘ └─────────┘ └─────────┘    └─────┬─────┘       └─────┬─────┘
+    │           │           │              │                   │
+    └─────┬─────┴───────────┘              ▼                   ▼
           │             ┌───────────┐       ┌───────────┐
           ▼             │Defense/HyDE│       │ Reflex +  │
     ┌───────────┐       └───────────┘       │ Response  │

@@ -89,7 +89,7 @@ ROUTER_PROMPT = """Classify user intent. Output JSON only.
 
 **User**: "{message}"
 
-**Output**: {"route": "DIRECT"} or {"route": "REFLECTIVE"}
+**Output**: {{"route": "DIRECT"}} or {{"route": "REFLECTIVE"}}
 """
 
 ROUTER_PROMPT_SIMPLE = """Classify: DIRECT or REFLECTIVE.
@@ -140,11 +140,14 @@ DIRECT_RESPONSE_PROMPT = """Generate a quick, natural response.
 **Mood**: {mood}
 **Personality**: O={O:.2f} C={C:.2f} E={E:.2f} A={A:.2f} N={N:.2f}
 
+**Current Agenda**:
+{agenda_context}
+
 **User said**: "{message}"
 
 **Instructions**:
-Respond naturally and in character. This is a simple interaction 
-(greeting, acknowledgment, etc.) - keep it brief and warm.
+Respond naturally and in character. Consider your current goal and tasks.
+If asked what you're doing, refer to your agenda. Keep it brief and warm.
 
 **Output**: Your response only, in character."""
 
@@ -204,6 +207,7 @@ def format_direct_response_prompt(
     message: str,
     mood: str,
     big_five: dict,
+    agenda_context: str = "No current agenda.",
 ) -> str:
     """Format the Fast Lane direct response prompt.
     
@@ -212,6 +216,7 @@ def format_direct_response_prompt(
         message: User's input message
         mood: Current mood label
         big_five: Personality traits dictionary
+        agenda_context: Formatted agenda string
         
     Returns:
         Formatted prompt for direct response
@@ -225,6 +230,7 @@ def format_direct_response_prompt(
         E=big_five.get("E", 0.5),
         A=big_five.get("A", 0.5),
         N=big_five.get("N", 0.5),
+        agenda_context=agenda_context,
     )
 
 
